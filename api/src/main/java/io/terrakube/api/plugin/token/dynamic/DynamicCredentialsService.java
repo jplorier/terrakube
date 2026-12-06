@@ -1,5 +1,6 @@
 package io.terrakube.api.plugin.token.dynamic;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Jwts;
@@ -9,10 +10,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
 import io.terrakube.api.rs.job.Job;
 
 import java.io.BufferedReader;
@@ -116,6 +119,77 @@ public class DynamicCredentialsService {
         log.debug("TERRAKUBE_VAULT_TOKEN: {}", jwtToken);
         log.debug("VAULT_TOKEN: {}", vaultToken);
         workspaceEnvVariables.put("VAULT_TOKEN", vaultToken);
+
+        return workspaceEnvVariables;
+    }
+
+    // Keys the Doppler download endpoint can add that describe the config itself, not secrets.
+    private static final Set<String> DOPPLER_METADATA_KEYS = Set.of("DOPPLER_PROJECT", "DOPPLER_CONFIG", "DOPPLER_ENVIRONMENT");
+
+    /**
+     * Exchanges a workload identity JWT for a short-lived Doppler API token (Doppler service account
+     * OIDC identity) and exposes it as DOPPLER_TOKEN. When WORKLOAD_IDENTITY_DOPPLER_PROJECT and
+     * WORKLOAD_IDENTITY_DOPPLER_CONFIG are set, the config's secrets are also added to the job's
+     * environment: as TF_VAR_<name> by default (Terraform ignores undeclared ones, and any Terraform
+     * variable set in Terrakube wins), or as-is when WORKLOAD_IDENTITY_DOPPLER_CATEGORY=ENV.
+     * Environment variables already defined in Terrakube are never overwritten.
+     */
+    @Transactional
+    public HashMap<String, String> generateDynamicCredentialsDoppler(Job job, HashMap<String, String> workspaceEnvVariables) {
+        String jwtToken = generateJwt(
+                job.getOrganization().getName(),
+                job.getWorkspace().getName(),
+                workspaceEnvVariables.get("WORKLOAD_IDENTITY_DOPPLER_AUDIENCE"),
+                job.getOrganization().getId().toString(),
+                job.getWorkspace().getId().toString(),
+                job.getId()
+        );
+
+        String dopplerApiHost = workspaceEnvVariables.getOrDefault("DOPPLER_API_HOST", "https://api.doppler.com");
+        String dopplerToken = "";
+        try {
+            RestTemplate restTemplate = new RestTemplate();
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            String jsonPayload = objectMapper.writeValueAsString(Map.of(
+                    "identity", workspaceEnvVariables.get("WORKLOAD_IDENTITY_DOPPLER_IDENTITY"),
+                    "token", jwtToken));
+            String dopplerResponse = restTemplate.postForObject(dopplerApiHost + "/v3/auth/oidc", new HttpEntity<>(jsonPayload, headers), String.class);
+            dopplerToken = objectMapper.readTree(dopplerResponse).get("token").asText();
+        } catch (Exception e) {
+            log.error("Error processing doppler token", e);
+        }
+        workspaceEnvVariables.put("DOPPLER_TOKEN", dopplerToken);
+
+        String project = workspaceEnvVariables.get("WORKLOAD_IDENTITY_DOPPLER_PROJECT");
+        String config = workspaceEnvVariables.get("WORKLOAD_IDENTITY_DOPPLER_CONFIG");
+        if (dopplerToken.isEmpty() || project == null || config == null) {
+            return workspaceEnvVariables;
+        }
+
+        String prefix = "ENV".equalsIgnoreCase(workspaceEnvVariables.get("WORKLOAD_IDENTITY_DOPPLER_CATEGORY")) ? "" : "TF_VAR_";
+        try {
+            RestTemplate restTemplate = new RestTemplate();
+            HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(dopplerToken);
+            String url = UriComponentsBuilder.fromUriString(dopplerApiHost + "/v3/configs/config/secrets/download")
+                    .queryParam("project", project)
+                    .queryParam("config", config)
+                    .queryParam("format", "json")
+                    .build().toUriString();
+            String secretsResponse = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), String.class).getBody();
+            Map<String, String> secrets = objectMapper.readValue(secretsResponse, new TypeReference<Map<String, String>>() {});
+            int loaded = 0;
+            for (Map.Entry<String, String> secret : secrets.entrySet()) {
+                if (!DOPPLER_METADATA_KEYS.contains(secret.getKey())
+                        && workspaceEnvVariables.putIfAbsent(prefix + secret.getKey(), secret.getValue()) == null) {
+                    loaded++;
+                }
+            }
+            log.info("Loaded {} secrets from Doppler {}/{} for job {}", loaded, project, config, job.getId());
+        } catch (Exception e) {
+            log.error("Error loading doppler secrets from {}/{}", project, config, e);
+        }
 
         return workspaceEnvVariables;
     }
