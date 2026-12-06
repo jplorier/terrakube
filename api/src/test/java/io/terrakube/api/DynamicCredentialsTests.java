@@ -275,6 +275,62 @@ public class DynamicCredentialsTests extends ServerApplicationTests {
     }
 
     @Test
+    void testGenerateDynamicCredentialsDopplerAddsTokenOnly() {
+        wireMockServer.resetRequests();
+        wireMockServer.stubFor(post(urlEqualTo("/v3/auth/oidc"))
+                .withRequestBody(matchingJsonPath("$.identity", equalTo("identity-123")))
+                .withRequestBody(matchingJsonPath("$.token"))
+                .willReturn(okJson("""
+                        {"success": true, "token": "dp.oidc.mock-token", "expires_at": "2030-01-01T00:00:00Z"}
+                        """)));
+
+        HashMap<String, String> envVariables = new HashMap<>();
+        envVariables.put("WORKLOAD_IDENTITY_DOPPLER_AUDIENCE", "doppler.workload.identity");
+        envVariables.put("WORKLOAD_IDENTITY_DOPPLER_IDENTITY", "identity-123");
+        envVariables.put("DOPPLER_API_HOST", wireMockServer.baseUrl());
+
+        HashMap<String, String> result = dynamicCredentialsService.generateDynamicCredentialsDoppler(createMockJob(), envVariables);
+
+        assertEquals("dp.oidc.mock-token", result.get("DOPPLER_TOKEN"));
+        wireMockServer.verify(0, getRequestedFor(urlPathEqualTo("/v3/configs/config/secrets/download")));
+    }
+
+    @Test
+    void testGenerateDynamicCredentialsDopplerLoadsSecrets() {
+        wireMockServer.stubFor(post(urlEqualTo("/v3/auth/oidc"))
+                .willReturn(okJson("""
+                        {"success": true, "token": "dp.oidc.mock-token"}
+                        """)));
+        wireMockServer.stubFor(get(urlPathEqualTo("/v3/configs/config/secrets/download"))
+                .withQueryParam("project", equalTo("infra"))
+                .withQueryParam("config", equalTo("prd"))
+                .withHeader("Authorization", equalTo("Bearer dp.oidc.mock-token"))
+                .willReturn(okJson("""
+                        {"DB_PASSWORD": "from-doppler", "REGION": "from-doppler", "DOPPLER_PROJECT": "infra"}
+                        """)));
+
+        HashMap<String, String> envVariables = new HashMap<>();
+        envVariables.put("WORKLOAD_IDENTITY_DOPPLER_AUDIENCE", "doppler.workload.identity");
+        envVariables.put("WORKLOAD_IDENTITY_DOPPLER_IDENTITY", "identity-123");
+        envVariables.put("WORKLOAD_IDENTITY_DOPPLER_PROJECT", "infra");
+        envVariables.put("WORKLOAD_IDENTITY_DOPPLER_CONFIG", "prd");
+        envVariables.put("DOPPLER_API_HOST", wireMockServer.baseUrl());
+        envVariables.put("TF_VAR_REGION", "from-terrakube");
+
+        HashMap<String, String> result = dynamicCredentialsService.generateDynamicCredentialsDoppler(createMockJob(), new HashMap<>(envVariables));
+
+        assertEquals("from-doppler", result.get("TF_VAR_DB_PASSWORD"));
+        assertEquals("from-terrakube", result.get("TF_VAR_REGION"), "Terrakube variables must win");
+        assertFalse(result.containsKey("TF_VAR_DOPPLER_PROJECT"), "Doppler metadata keys are skipped");
+
+        envVariables.put("WORKLOAD_IDENTITY_DOPPLER_CATEGORY", "ENV");
+        result = dynamicCredentialsService.generateDynamicCredentialsDoppler(createMockJob(), envVariables);
+
+        assertEquals("from-doppler", result.get("DB_PASSWORD"));
+        assertFalse(result.containsKey("TF_VAR_DB_PASSWORD"));
+    }
+
+    @Test
     void testGenerateDynamicCredentialsVaultWithCustomAuthPath() {
         String mockVaultToken = "hvs.custom-path-token";
 

@@ -240,6 +240,11 @@ public class ExecutorService {
                     workspaceEnvVariables);
         }
 
+        if (workspaceEnvVariables.containsKey("ENABLE_DYNAMIC_CREDENTIALS_DOPPLER")) {
+            workspaceEnvVariables = dynamicCredentialsService.generateDynamicCredentialsDoppler(job,
+                    workspaceEnvVariables);
+        }
+
         if (workspaceEnvVariables.containsKey("ENABLE_DYNAMIC_CREDENTIALS_AWS")) {
             workspaceEnvVariables = dynamicCredentialsService.generateDynamicCredentialsAws(job, workspaceEnvVariables);
         }
