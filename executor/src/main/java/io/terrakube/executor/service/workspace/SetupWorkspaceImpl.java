@@ -69,6 +69,9 @@ public class SetupWorkspaceImpl implements SetupWorkspace {
     String apiUrl;
     TerrakubeClient terrakubeClient;
     TarGzArchiver tarGzArchiver;
+    // Field-injected so existing constructor callers keep working; null means the job's own name is used.
+    @Autowired(required = false)
+    OrganizationNameResolver organizationNameResolver;
 
     public SetupWorkspaceImpl(WorkspaceSecurity workspaceSecurity,
                               @Value("${io.terrakube.client.enableSecurity}") boolean enableRegistrySecurity,
@@ -102,7 +105,8 @@ public class SetupWorkspaceImpl implements SetupWorkspace {
 
             workspaceSecurity.addTerraformCredentials(
                     terraformJob.getOrganizationId(),
-                    terraformJob.getOrganizationName(),
+                    organizationNameResolver == null ? terraformJob.getOrganizationName()
+                            : organizationNameResolver.resolve(terraformJob.getOrganizationId(), terraformJob.getOrganizationName()),
                     terraformJob.getWorkspaceId(),
                     terraformJob.getJobId(),
                     terraformJob.getStepId());
