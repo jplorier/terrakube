@@ -45,7 +45,8 @@ jobs:
           }
 
           validate_version() {
-            [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            # A pre-release suffix (1.2.3-name.1) publishes without moving :latest.
+            [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]
           }
 
           if [ -n "${INPUT_VERSION}" ]; then
@@ -146,7 +147,7 @@ jobs:
           docker build \
             --build-arg REACT_APP_TERRAKUBE_VERSION=v${VERSION} \
             -t ${REGISTRY}/${OWNER_LC}/${{ matrix.image_name }}:${VERSION} \
-            -t ${REGISTRY}/${OWNER_LC}/${{ matrix.image_name }}:latest \
+            $([[ "${VERSION}" == *-* ]] || echo "-t ${REGISTRY}/${OWNER_LC}/${{ matrix.image_name }}:latest") \
             --push .
 
       - name: Cache Maven packages
@@ -178,9 +179,11 @@ jobs:
         run: |
           IMAGE_ID="$(docker images ${{ matrix.local_image }}:${VERSION} -q)"
           docker tag "${IMAGE_ID}" ${REGISTRY}/${OWNER_LC}/${{ matrix.image_name }}:${VERSION}
-          docker tag "${IMAGE_ID}" ${REGISTRY}/${OWNER_LC}/${{ matrix.image_name }}:latest
           docker push ${REGISTRY}/${OWNER_LC}/${{ matrix.image_name }}:${VERSION}
-          docker push ${REGISTRY}/${OWNER_LC}/${{ matrix.image_name }}:latest
+          if [[ "${VERSION}" != *-* ]]; then
+            docker tag "${IMAGE_ID}" ${REGISTRY}/${OWNER_LC}/${{ matrix.image_name }}:latest
+            docker push ${REGISTRY}/${OWNER_LC}/${{ matrix.image_name }}:latest
+          fi
 
       - name: Tag and push Executor image
         if: matrix.type == 'executor'
@@ -191,9 +194,11 @@ jobs:
 
           EXECUTOR_IMAGE_ID="$(docker images executortemp -q)"
           docker tag "${EXECUTOR_IMAGE_ID}" ${REGISTRY}/${OWNER_LC}/${{ matrix.image_name }}:${VERSION}
-          docker tag "${EXECUTOR_IMAGE_ID}" ${REGISTRY}/${OWNER_LC}/${{ matrix.image_name }}:latest
           docker push ${REGISTRY}/${OWNER_LC}/${{ matrix.image_name }}:${VERSION}
-          docker push ${REGISTRY}/${OWNER_LC}/${{ matrix.image_name }}:latest
+          if [[ "${VERSION}" != *-* ]]; then
+            docker tag "${EXECUTOR_IMAGE_ID}" ${REGISTRY}/${OWNER_LC}/${{ matrix.image_name }}:latest
+            docker push ${REGISTRY}/${OWNER_LC}/${{ matrix.image_name }}:latest
+          fi
 
   create-release:
     needs:
@@ -234,6 +239,7 @@ jobs:
             gh release create "${TAG}" \
               --repo "${GITHUB_REPOSITORY}" \
               --target "${GITHUB_SHA}" \
+              $([[ "${VERSION}" == *-* ]] && echo "--prerelease") \
               --title "${RELEASE_TITLE:-${TAG}}" \
               --notes-file "${NOTES_FILE}"
           fi
