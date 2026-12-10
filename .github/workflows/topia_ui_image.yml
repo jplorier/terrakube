@@ -1,0 +1,39 @@
+# Fork-only: builds the UI of this 2.34.3 branch (workspace tabs) for Topia's Terrakube.
+# The API, registry and executor stay on the upstream 2.34.3 images, so only the UI image is built.
+name: Topia UI image
+
+on:
+  push:
+    branches:
+      - topia/**
+    paths:
+      - "ui/**"
+      - ".github/workflows/topia_ui_image.yml"
+
+permissions: {}
+
+jobs:
+  build-and-push-ui:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/terrakube-ui
+      TAG: 2.34.3-tabs.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+
+      - name: Login to GHCR
+        uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push UI image
+        working-directory: ./ui
+        run: |
+          IMAGE="${IMAGE,,}"
+          docker build -t "${IMAGE}:${TAG}" --push .
+          echo "Pushed ${IMAGE}:${TAG}" >> "$GITHUB_STEP_SUMMARY"
