@@ -8,6 +8,8 @@ import {
   useNavigate,
   useOutletContext,
   useLocation,
+  matchPath,
+  type RouteObject,
 } from "react-router-dom";
 import { useAuth } from "../../config/authConfig";
 import { getBasePath } from "../../config/basePath";
@@ -20,6 +22,7 @@ import AppSidebar from "@/components/layout/AppSidebar/AppSidebar";
 import LoadingFallback from "@/components/feedback/LoadingFallback";
 import ErrorBoundary from "@/components/feedback/ErrorBoundary/ErrorBoundary";
 import { ErrorState } from "@/components/feedback/ErrorState";
+import { useWorkspaceTab } from "@/modules/workspaces/tabs/WorkspaceTabContext";
 import { getBackendError, subscribeBackendStatus } from "@/modules/api/backendStatus";
 import { ORGANIZATION_ARCHIVE, ORGANIZATION_NAME } from "../../config/actionTypes";
 import { getOrgIdFromPathname } from "../../config/orgId";
@@ -54,6 +57,7 @@ const ImportWorkspace = lazy(() =>
 const WorkspaceDetails = lazy(() =>
   import("../Workspaces/Details").then((module) => ({ default: module.WorkspaceDetails }))
 );
+const WorkspaceTabs = lazy(() => import("@/modules/workspaces/tabs/WorkspaceTabs"));
 const RunRedirectRoute = lazy(() =>
   import("../Workspaces/RunRedirectRoute").then((module) => ({ default: module.RunRedirectRoute }))
 );
@@ -131,14 +135,20 @@ const WorkspaceDetailsRoute = ({
   settingsSection?: string;
 }) => {
   const { setOrganizationName, setWorkspaceManageState } = useAppRouteContext();
+  const tab = useWorkspaceTab();
   return (
     <WorkspaceDetails
       setOrganizationName={setOrganizationName}
-      setWorkspaceManageState={setWorkspaceManageState}
+      setWorkspaceManageState={tab?.setManageState ?? setWorkspaceManageState}
       selectedTab={selectedTab}
       settingsSection={settingsSection}
     />
   );
+};
+
+const WorkspaceTabsRoute = () => {
+  const { setWorkspaceManageState } = useAppRouteContext();
+  return <WorkspaceTabs routes={workspaceTabRoutes} setWorkspaceManageState={setWorkspaceManageState} />;
 };
 
 const RegistryRoute = () => {
@@ -166,6 +176,86 @@ const ModuleDetailsRoute = () => {
   return <ModuleDetails organizationName={organizationName} />;
 };
 
+// The pages of an organization's Workspaces section, each workspace tab renders them at its own URL.
+const workspaceTabRoutes: RouteObject[] = [
+  {
+    path: "",
+    element: <OrganizationsDetailRoute />,
+  },
+  {
+    path: ":id",
+    element: <WorkspaceDetailsRoute />,
+  },
+  {
+    path: ":id/runs",
+    element: <WorkspaceDetailsRoute selectedTab="2" />,
+  },
+  {
+    path: ":id/runs/:runid",
+    element: <WorkspaceDetailsRoute selectedTab="2" />,
+  },
+  {
+    path: ":id/states",
+    element: <WorkspaceDetailsRoute selectedTab="3" />,
+  },
+  {
+    path: ":id/variables",
+    element: <WorkspaceDetailsRoute selectedTab="4" />,
+  },
+  {
+    path: ":id/schedules",
+    element: <WorkspaceDetailsRoute selectedTab="5" />,
+  },
+  {
+    path: ":id/run-triggers",
+    element: <WorkspaceDetailsRoute selectedTab="7" />,
+  },
+  {
+    path: ":id/settings",
+    element: <WorkspaceDetailsRoute selectedTab="6" />,
+  },
+  {
+    path: ":id/settings/general",
+    element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="general" />,
+  },
+  {
+    path: ":id/settings/policies",
+    element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="policies" />,
+  },
+  {
+    path: ":id/settings/locking",
+    element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="locking" />,
+  },
+  {
+    path: ":id/settings/sshkey",
+    element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="sshkey" />,
+  },
+  {
+    path: ":id/settings/webhook",
+    element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="webhook" />,
+  },
+  {
+    path: ":id/settings/notifications",
+    element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="notifications" />,
+  },
+  {
+    path: ":id/settings/state-shared",
+    element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="state-shared" />,
+  },
+  {
+    path: ":id/settings/team-access",
+    element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="team-access" />,
+  },
+  {
+    path: ":id/settings/advanced",
+    element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="advanced" />,
+  },
+  {
+    path: "*",
+    element: <ErrorState status={404} message="This page does not exist or has moved." />,
+  },
+];
+
 const AppLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -175,6 +265,13 @@ const AppLayout = () => {
   const backendError = useSyncExternalStore(subscribeBackendStatus, getBackendError);
   const { colorScheme, themeMode } = useTheme();
   const segments = location.pathname.split("/").filter(Boolean);
+  // Pages remount on every URL change, except the workspace tabs, which follow the URL themselves within an organization.
+  const workspaceTabsMatch = matchPath("/organizations/:orgid/workspaces/*", location.pathname);
+  const sectionPage = workspaceTabsMatch?.params["*"]?.split("/")[0];
+  const pageKey =
+    workspaceTabsMatch && sectionPage !== "create" && sectionPage !== "import"
+      ? `workspaceTabs:${workspaceTabsMatch.params.orgid}`
+      : location.pathname;
   const urlOrgId = getOrgIdFromPathname(location.pathname);
   const urlOrgName = useOrganizationName(urlOrgId);
   // On organization URLs the name always belongs to the id in the URL, never to a previously visited organization.
@@ -275,7 +372,7 @@ const AppLayout = () => {
                 showHomeLink={false}
               />
             ) : (
-              <ErrorBoundary key={location.pathname}>
+              <ErrorBoundary key={pageKey}>
                 <Outlet context={{ organizationName: currentOrgName, setOrganizationName, setWorkspaceManageState }} />
               </ErrorBoundary>
             )}
@@ -308,8 +405,9 @@ const router = createBrowserRouter(
           element: <CreateOrganizationRoute />,
         },
         {
-          path: "/organizations/:id/workspaces",
-          element: <OrganizationsDetailRoute />,
+          // The list and the workspace pages, in tabs. Create and import stay full pages: their paths rank first.
+          path: "/organizations/:orgid/workspaces/*",
+          element: <WorkspaceTabsRoute />,
         },
         {
           path: "/organizations/:id/projects",
@@ -340,23 +438,11 @@ const router = createBrowserRouter(
           element: <WorkspaceDetailsRoute />,
         },
         {
-          path: "/organizations/:orgid/workspaces/:id",
-          element: <WorkspaceDetailsRoute />,
-        },
-        {
           path: "/workspaces/:id/runs",
           element: <WorkspaceDetailsRoute selectedTab="2" />,
         },
         {
-          path: "/organizations/:orgid/workspaces/:id/runs",
-          element: <WorkspaceDetailsRoute selectedTab="2" />,
-        },
-        {
           path: "/workspaces/:id/runs/:runid",
-          element: <WorkspaceDetailsRoute selectedTab="2" />,
-        },
-        {
-          path: "/organizations/:orgid/workspaces/:id/runs/:runid",
           element: <WorkspaceDetailsRoute selectedTab="2" />,
         },
         {
@@ -368,15 +454,7 @@ const router = createBrowserRouter(
           element: <WorkspaceDetailsRoute selectedTab="3" />,
         },
         {
-          path: "/organizations/:orgid/workspaces/:id/states",
-          element: <WorkspaceDetailsRoute selectedTab="3" />,
-        },
-        {
           path: "/workspaces/:id/variables",
-          element: <WorkspaceDetailsRoute selectedTab="4" />,
-        },
-        {
-          path: "/organizations/:orgid/workspaces/:id/variables",
           element: <WorkspaceDetailsRoute selectedTab="4" />,
         },
         {
@@ -384,15 +462,7 @@ const router = createBrowserRouter(
           element: <WorkspaceDetailsRoute selectedTab="5" />,
         },
         {
-          path: "/organizations/:orgid/workspaces/:id/schedules",
-          element: <WorkspaceDetailsRoute selectedTab="5" />,
-        },
-        {
           path: "/workspaces/:id/run-triggers",
-          element: <WorkspaceDetailsRoute selectedTab="7" />,
-        },
-        {
-          path: "/organizations/:orgid/workspaces/:id/run-triggers",
           element: <WorkspaceDetailsRoute selectedTab="7" />,
         },
         {
@@ -400,15 +470,7 @@ const router = createBrowserRouter(
           element: <WorkspaceDetailsRoute selectedTab="6" />,
         },
         {
-          path: "/organizations/:orgid/workspaces/:id/settings",
-          element: <WorkspaceDetailsRoute selectedTab="6" />,
-        },
-        {
           path: "/workspaces/:id/settings/general",
-          element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="general" />,
-        },
-        {
-          path: "/organizations/:orgid/workspaces/:id/settings/general",
           element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="general" />,
         },
         {
@@ -416,15 +478,7 @@ const router = createBrowserRouter(
           element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="policies" />,
         },
         {
-          path: "/organizations/:orgid/workspaces/:id/settings/policies",
-          element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="policies" />,
-        },
-        {
           path: "/workspaces/:id/settings/locking",
-          element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="locking" />,
-        },
-        {
-          path: "/organizations/:orgid/workspaces/:id/settings/locking",
           element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="locking" />,
         },
         {
@@ -432,15 +486,7 @@ const router = createBrowserRouter(
           element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="sshkey" />,
         },
         {
-          path: "/organizations/:orgid/workspaces/:id/settings/sshkey",
-          element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="sshkey" />,
-        },
-        {
           path: "/workspaces/:id/settings/webhook",
-          element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="webhook" />,
-        },
-        {
-          path: "/organizations/:orgid/workspaces/:id/settings/webhook",
           element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="webhook" />,
         },
         {
@@ -448,15 +494,7 @@ const router = createBrowserRouter(
           element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="notifications" />,
         },
         {
-          path: "/organizations/:orgid/workspaces/:id/settings/notifications",
-          element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="notifications" />,
-        },
-        {
           path: "/workspaces/:id/settings/state-shared",
-          element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="state-shared" />,
-        },
-        {
-          path: "/organizations/:orgid/workspaces/:id/settings/state-shared",
           element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="state-shared" />,
         },
         {
@@ -464,15 +502,7 @@ const router = createBrowserRouter(
           element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="team-access" />,
         },
         {
-          path: "/organizations/:orgid/workspaces/:id/settings/team-access",
-          element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="team-access" />,
-        },
-        {
           path: "/workspaces/:id/settings/advanced",
-          element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="advanced" />,
-        },
-        {
-          path: "/organizations/:orgid/workspaces/:id/settings/advanced",
           element: <WorkspaceDetailsRoute selectedTab="6" settingsSection="advanced" />,
         },
         {
