@@ -201,7 +201,9 @@ describe("setupWorkspaceIncludes job and history titles", () => {
       () => {},
       () => {},
       () => {},
-      () => {}
+      () => {},
+      "org-1",
+      "ws-1"
     );
     return { jobs: capturedJobs, history: capturedHistory };
   };
