@@ -1,6 +1,5 @@
 import { AxiosInstance } from "axios";
 import { axiosAuxiliary } from "../../config/axiosConfig";
-import { ORGANIZATION_ARCHIVE, WORKSPACE_ARCHIVE } from "../../config/actionTypes";
 import {
   FlatJob,
   FlatJobHistory,
@@ -75,7 +74,9 @@ export async function setupWorkspaceIncludes(
   setCollectionVariables: (val: any[]) => void,
   setCollectionEnvVariables: (val: any[]) => void,
   setGlobalVariables: (val: FlatVariable[]) => void,
-  setGlobalEnvVariables: (val: FlatVariable[]) => void
+  setGlobalEnvVariables: (val: FlatVariable[]) => void,
+  organizationId: string,
+  workspaceId: string
 ): Promise<void> {
   const variables: FlatVariable[] = [];
   const jobs: FlatJob[] = [];
@@ -238,8 +239,6 @@ export async function setupWorkspaceIncludes(
   // reload state only if there is a new version
 
   if (currentStateId !== lastState?.id) {
-    const organizationId = sessionStorage.getItem(ORGANIZATION_ARCHIVE);
-    const workspaceId = sessionStorage.getItem(WORKSPACE_ARCHIVE);
     const url = `${
       new URL(window._env_.REACT_APP_TERRAKUBE_API_URL).origin
     }/access-token/v1/teams/permissions/organization/${organizationId}/workspace/${workspaceId}`;
@@ -251,7 +250,8 @@ export async function setupWorkspaceIncludes(
           axiosInstance,
           setOutputs,
           setResources,
-          sessionStorage.getItem(WORKSPACE_ARCHIVE)!,
+          organizationId,
+          workspaceId,
           setContextState,
           response.data.manageState
         );
@@ -268,6 +268,7 @@ export function loadState(
   _axiosInstance: AxiosInstance,
   setOutputs: (val: any) => void,
   setResources: (val: any) => void,
+  organizationId: string,
   workspaceId: string,
   setContextState: (val: any) => void,
   manageState: boolean
@@ -277,7 +278,6 @@ export function loadState(
   }
 
   let currentState;
-  const organizationId = sessionStorage.getItem(ORGANIZATION_ARCHIVE);
 
   // These two reads go straight to object storage (the current state's outputs/resources
   // preview). A transient storage outage must stay local to this preview widget, never trip
