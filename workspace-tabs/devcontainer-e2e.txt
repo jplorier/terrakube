@@ -1,0 +1,17 @@
+PASS section opens with one tab on the workspace list (["Workspaces"])
+PASS breadcrumb sits above the tab bar
+PASS tab is named after the workspace (networking)
+PASS new tab opens on the workspace list (https://terrakube.localhost/organizations/c8ae32d5-b9b1-418c-b244-11f2770c7582/workspaces)
+PASS second tab shows payments-api (https://terrakube.localhost/organizations/c8ae32d5-b9b1-418c-b244-11f2770c7582/workspaces/a805d833-1ddb-40db-bdf7-342946e4d5ac)
+PASS two tabs open (["networking","payments-api"])
+PASS switching back restores the URL (https://terrakube.localhost/organizations/c8ae32d5-b9b1-418c-b244-11f2770c7582/workspaces/b2e2a133-d6bc-4949-87de-5b01004aab89/variables)
+PASS the hidden tab stayed mounted (same DOM node)
+PASS document title follows the tab on screen (networking · Terrakube)
+PASS variable saved from the networking tab is on networking (organization/c8ae32d5-b9b1-418c-b244-11f2770c7582/workspace/b2e2a133-d6bc-4949-87de-5b01004aab89/variable)
+PASS and not on payments-api
+PASS after a reload the run dialog of the tab on screen loads its own workspace (b2e2a133-d6bc-4949-87de-5b01004aab89, b2e2a133-d6bc-4949-87de-5b01004aab89, b2e2a133-d6bc-4949-87de-5b01004aab89, b2e2a133-d6bc-4949-87de-5b01004aab89, b2e2a133-d6bc-4949-87de-5b01004aab89, b2e2a133-d6bc-4949-87de-5b01004aab89, b2e2a133-d6bc-4949-87de-5b01004aab89, b2e2a133-d6bc-4949-87de-5b01004aab89)
+PASS tabs are restored after a reload (["networking","payments-api"])
+PASS closing the tab on screen shows the next tab (https://terrakube.localhost/organizations/c8ae32d5-b9b1-418c-b244-11f2770c7582/workspaces/a805d833-1ddb-40db-bdf7-342946e4d5ac)
+PASS the last tab has no close button
+PASS tabs survive a visit to another section (["payments-api"] https://terrakube.localhost/organizations/c8ae32d5-b9b1-418c-b244-11f2770c7582/workspaces/a805d833-1ddb-40db-bdf7-342946e4d5ac)
+16/16 checks passed
