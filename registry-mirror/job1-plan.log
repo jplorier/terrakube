@@ -1,0 +1,152 @@
+***************************************
+Initializing Terrakube Job 1 Step 8cb91d30-44e8-4956-b601-f5a8db9dcb20
+Running Terraform 1.10.5
+
+
+***************************************
+Running Terraform Init: 
+Initializing the backend...
+
+Successfully configured the backend "s3"! Terraform will automatically
+use this backend unless the backend configuration changes.
+Initializing modules...
+Downloading registry.terraform.io/cloudposse/config/yaml 1.0.2 for config...
+- config in .terraform/modules/config
+- config.maps_deepmerge in .terraform/modules/config/modules/deepmerge
+Downloading registry.terraform.io/cloudposse/label/null 0.25.0 for config.this...
+- config.this in .terraform/modules/config.this
+- config.yaml_config_1 in .terraform/modules/config/modules/yaml-config
+- config.yaml_config_1.deep_merge in .terraform/modules/config/modules/deepmerge
+Downloading registry.terraform.io/cloudposse/label/null 0.25.0 for config.yaml_config_1.this...
+- config.yaml_config_1.this in .terraform/modules/config.yaml_config_1.this
+- config.yaml_config_10 in .terraform/modules/config/modules/yaml-config
+- config.yaml_config_10.deep_merge in .terraform/modules/config/modules/deepmerge
+Downloading registry.terraform.io/cloudposse/label/null 0.25.0 for config.yaml_config_10.this...
+- config.yaml_config_10.this in .terraform/modules/config.yaml_config_10.this
+- config.yaml_config_2 in .terraform/modules/config/modules/yaml-config
+- config.yaml_config_2.deep_merge in .terraform/modules/config/modules/deepmerge
+Downloading registry.terraform.io/cloudposse/label/null 0.25.0 for config.yaml_config_2.this...
+- config.yaml_config_2.this in .terraform/modules/config.yaml_config_2.this
+- config.yaml_config_3 in .terraform/modules/config/modules/yaml-config
+- config.yaml_config_3.deep_merge in .terraform/modules/config/modules/deepmerge
+Downloading registry.terraform.io/cloudposse/label/null 0.25.0 for config.yaml_config_3.this...
+- config.yaml_config_3.this in .terraform/modules/config.yaml_config_3.this
+- config.yaml_config_4 in .terraform/modules/config/modules/yaml-config
+- config.yaml_config_4.deep_merge in .terraform/modules/config/modules/deepmerge
+Downloading registry.terraform.io/cloudposse/label/null 0.25.0 for config.yaml_config_4.this...
+- config.yaml_config_4.this in .terraform/modules/config.yaml_config_4.this
+- config.yaml_config_5 in .terraform/modules/config/modules/yaml-config
+- config.yaml_config_5.deep_merge in .terraform/modules/config/modules/deepmerge
+Downloading registry.terraform.io/cloudposse/label/null 0.25.0 for config.yaml_config_5.this...
+- config.yaml_config_5.this in .terraform/modules/config.yaml_config_5.this
+- config.yaml_config_6 in .terraform/modules/config/modules/yaml-config
+- config.yaml_config_6.deep_merge in .terraform/modules/config/modules/deepmerge
+Downloading registry.terraform.io/cloudposse/label/null 0.25.0 for config.yaml_config_6.this...
+- config.yaml_config_6.this in .terraform/modules/config.yaml_config_6.this
+- config.yaml_config_7 in .terraform/modules/config/modules/yaml-config
+- config.yaml_config_7.deep_merge in .terraform/modules/config/modules/deepmerge
+Downloading registry.terraform.io/cloudposse/label/null 0.25.0 for config.yaml_config_7.this...
+- config.yaml_config_7.this in .terraform/modules/config.yaml_config_7.this
+- config.yaml_config_8 in .terraform/modules/config/modules/yaml-config
+- config.yaml_config_8.deep_merge in .terraform/modules/config/modules/deepmerge
+Downloading registry.terraform.io/cloudposse/label/null 0.25.0 for config.yaml_config_8.this...
+- config.yaml_config_8.this in .terraform/modules/config.yaml_config_8.this
+- config.yaml_config_9 in .terraform/modules/config/modules/yaml-config
+- config.yaml_config_9.deep_merge in .terraform/modules/config/modules/deepmerge
+Downloading registry.terraform.io/cloudposse/label/null 0.25.0 for config.yaml_config_9.this...
+- config.yaml_config_9.this in .terraform/modules/config.yaml_config_9.this
+Downloading registry.terraform.io/cloudposse/label/null 0.25.0 for label...
+- label in .terraform/modules/label
+Initializing provider plugins...
+- Finding cloudposse/template versions matching ">= 2.2.0"...
+- Finding hashicorp/http versions matching ">= 2.0.0"...
+- Finding cloudposse/utils versions matching ">= 0.3.0"...
+- Finding latest version of hashicorp/random...
+- Finding hashicorp/local versions matching ">= 1.3.0"...
+- Installing hashicorp/random v3.9.1...
+- Installed hashicorp/random v3.9.1 (verified checksum)
+- Installing hashicorp/local v2.9.1...
+- Installed hashicorp/local v2.9.1 (verified checksum)
+- Installing cloudposse/template v2.2.0...
+- Installed cloudposse/template v2.2.0 (verified checksum)
+- Installing hashicorp/http v3.6.3...
+- Installed hashicorp/http v3.6.3 (verified checksum)
+- Installing cloudposse/utils v2.7.0...
+- Installed cloudposse/utils v2.7.0 (verified checksum)
+Terraform has created a lock file .terraform.lock.hcl to record the provider
+selections it made above. Include this file in your version control repository
+so that Terraform can guarantee to make the same selections by default when
+you run "terraform init" in the future.
+
+╷
+│ Warning: Incomplete lock file information for providers
+│ 
+│ Due to your customized provider installation methods, Terraform was forced
+│ to calculate lock file checksums locally for the following providers:
+│   - cloudposse/template
+│   - cloudposse/utils
+│   - hashicorp/http
+│   - hashicorp/local
+│   - hashicorp/random
+│ 
+│ The current .terraform.lock.hcl file only includes checksums for
+│ linux_arm64, so Terraform running on another platform will fail to install
+│ these providers.
+│ 
+│ To calculate additional checksums for another platform, run:
+│   terraform providers lock -platform=linux_amd64
+│ (where linux_amd64 is the platform to generate)
+╵
+Terraform has been successfully initialized!
+***************************************
+Running Terraform PLAN
+***************************************
+Terraform 1.10.5
+module.config.module.yaml_config_1.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refreshing...
+module.config.module.yaml_config_1.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refresh complete after 0s [id=6f825be17640f135db781789ebeed11661c8b169]
+module.config.module.yaml_config_2.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refreshing...
+module.config.module.yaml_config_3.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refreshing...
+module.config.module.yaml_config_2.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refresh complete after 0s [id=5f36b2ea290645ee34d943220a14b54ee5ea5be5]
+module.config.module.yaml_config_3.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refresh complete after 0s [id=5f36b2ea290645ee34d943220a14b54ee5ea5be5]
+module.config.module.yaml_config_4.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refreshing...
+module.config.module.yaml_config_4.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refresh complete after 0s [id=5f36b2ea290645ee34d943220a14b54ee5ea5be5]
+module.config.module.yaml_config_5.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refreshing...
+module.config.module.yaml_config_5.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refresh complete after 0s [id=5f36b2ea290645ee34d943220a14b54ee5ea5be5]
+module.config.module.yaml_config_6.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refreshing...
+module.config.module.yaml_config_6.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refresh complete after 0s [id=5f36b2ea290645ee34d943220a14b54ee5ea5be5]
+module.config.module.yaml_config_7.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refreshing...
+module.config.module.yaml_config_7.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refresh complete after 0s [id=5f36b2ea290645ee34d943220a14b54ee5ea5be5]
+module.config.module.yaml_config_8.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refreshing...
+module.config.module.yaml_config_8.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refresh complete after 0s [id=5f36b2ea290645ee34d943220a14b54ee5ea5be5]
+module.config.module.yaml_config_9.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refreshing...
+module.config.module.yaml_config_9.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refresh complete after 0s [id=5f36b2ea290645ee34d943220a14b54ee5ea5be5]
+module.config.module.yaml_config_10.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refreshing...
+module.config.module.yaml_config_10.module.deep_merge.data.utils_deep_merge_yaml.all_map_configs: Refresh complete after 0s [id=5f36b2ea290645ee34d943220a14b54ee5ea5be5]
+module.config.module.maps_deepmerge.data.utils_deep_merge_yaml.all_map_configs: Refreshing...
+module.config.module.maps_deepmerge.data.utils_deep_merge_yaml.all_map_configs: Refresh complete after 0s [id=6f825be17640f135db781789ebeed11661c8b169]
+random_pet.name: Plan to create
+Plan: 1 to add, 0 to change, 0 to destroy.
+Outputs: 2
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+
+Terraform will perform the following actions:
+
+  # random_pet.name will be created
+  + resource "random_pet" "name" {
+      + id        = (known after apply)
+      + length    = 2
+      + prefix    = "tk-mirror-demo"
+      + separator = "-"
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+
+Changes to Outputs:
+  + config = {
+      + region = "us-east-1"
+      + team   = "platform"
+    }
+  + pet    = (known after apply)

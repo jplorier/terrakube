@@ -1,0 +1,4 @@
+GET /versions 200  {"modules":[{"versions":[{"version":"0.1.0"},{"version":"0.2.0"},{"version":"0.2
+GET /0.25.0/download 204 https://terrakube-registry.localhost/terraform/modules/mirror/v1/mirror-test/registry.terraform.io/cloudposse/ 
+GET /0.24.1/download 502  
+no token /versions: 401

@@ -1,0 +1,34 @@
+***************************************
+Initializing Terrakube Job 3 Step 6ebb3c78-a8b9-4cc7-bee2-2a05ae807996
+Running Terraform 1.10.5
+
+
+***************************************
+Running Terraform Init: 
+Initializing the backend...
+
+Successfully configured the backend "s3"! Terraform will automatically
+use this backend unless the backend configuration changes.
+Initializing modules...
+╷
+│ Error: Error accessing remote module registry
+│ 
+│   on main.tf line 6:
+│    6: module "label" {
+│ 
+│ Failed to retrieve available versions for module "label" (main.tf:6) from
+│ registry.terraform.io: failed to request discovery document: Get
+│ "https://registry.terraform.io/.well-known/terraform.json": dial tcp
+│ 0.0.0.0:443: connect: connection refused.
+╵
+╷
+│ Error: Error accessing remote module registry
+│ 
+│   on main.tf line 15:
+│   15: module "config" {
+│ 
+│ Failed to retrieve available versions for module "config" (main.tf:15) from
+│ registry.terraform.io: failed to request discovery document: Get
+│ "https://registry.terraform.io/.well-known/terraform.json": dial tcp
+│ 0.0.0.0:443: connect: connection refused.
+╵
