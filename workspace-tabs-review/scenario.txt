@@ -1,0 +1,18 @@
+PASS section opens with one tab on the workspace list (["Workspaces"])
+PASS breadcrumb sits above the tab bar
+PASS tab is named after the workspace (networking)
+PASS new tab opens on the workspace list (https://terrakube.localhost/organizations/<id>/workspaces)
+PASS second tab shows payments-api (https://terrakube.localhost/organizations/<id>/workspaces/<id>)
+PASS two tabs open (["networking","payments-api"])
+PASS switching back restores the URL (https://terrakube.localhost/organizations/<id>/workspaces/<id>/variables)
+PASS the hidden tab stayed mounted (same DOM node)
+PASS document title follows the tab on screen (networking · Terrakube)
+PASS variable saved from the networking tab is on networking (organization/<id>/workspace/<id>/variable)
+PASS and not on payments-api
+PASS after a reload the run dialog of the tab on screen loads its own workspace (<id>, <id>, <id>, <id>, <id>, <id>, <id>, <id>)
+PASS tabs are restored after a reload (["networking","payments-api"])
+PASS closing the tab on screen shows the next tab (https://terrakube.localhost/organizations/<id>/workspaces/<id>)
+PASS the last tab has no close button
+PASS tabs survive a visit to another section (["payments-api"] https://terrakube.localhost/organizations/<id>/workspaces/<id>)
+
+16/16 checks passed

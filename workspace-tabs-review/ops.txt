@@ -1,0 +1,36 @@
+PASS run started from tab A opens its run page (/organizations/<id>/workspaces/<id>/runs/4)
+PASS tab B opens while tab A's run is in progress (job status: running)
+PASS tab B: Overview page loads for networking (/organizations/<id>/workspaces/<id>)
+PASS tab B: Runs page loads for networking (/organizations/<id>/workspaces/<id>/runs)
+PASS tab B: States page loads for networking (/organizations/<id>/workspaces/<id>/states)
+PASS tab B: Variables page loads for networking (/organizations/<id>/workspaces/<id>/variables)
+PASS tab B: Schedules page loads for networking (/organizations/<id>/workspaces/<id>/schedules)
+PASS tab B: Run triggers page loads for networking (/organizations/<id>/workspaces/<id>/run-triggers)
+PASS tab B: Settings page loads for networking (/organizations/<id>/workspaces/<id>/settings/general)
+PASS tab B: settings General loads (/organizations/<id>/workspaces/<id>/settings/general)
+PASS tab B: settings Policies loads (/organizations/<id>/workspaces/<id>/settings/policies)
+PASS tab B: settings Locking loads (/organizations/<id>/workspaces/<id>/settings/locking)
+PASS tab B: settings SSH key loads (/organizations/<id>/workspaces/<id>/settings/sshkey)
+PASS tab B: settings Webhook loads (/organizations/<id>/workspaces/<id>/settings/webhook)
+PASS tab B: settings Notifications loads (/organizations/<id>/workspaces/<id>/settings/notifications)
+PASS tab B: settings State shared loads (/organizations/<id>/workspaces/<id>/settings/state-shared)
+PASS tab B: settings Team access loads (/organizations/<id>/workspaces/<id>/settings/team-access)
+PASS tab B: settings Destruction and deletion loads (/organizations/<id>/workspaces/<id>/settings/advanced)
+PASS settings saved in tab B change networking only (edited from the networking tab 65426)
+PASS Lock in tab B locks networking only
+PASS Unlock in tab B unlocks networking
+PASS schedule added in tab B is on networking only (networking 0 -> 1, sample-run 0)
+PASS variable added in tab B is on networking only (ops_75625)
+PASS the run in tab A finished while tab B was on screen (job status: completed)
+PASS tab A kept its page mounted
+PASS tab A is back on its run page (/organizations/<id>/workspaces/<id>/runs/4)
+PASS tab A shows the finished run without a reload
+PASS tab A: States lists the state the run wrote (2 entries)
+PASS tab A: Overview loads after the run (resourceCount null)
+PASS no uncaught page errors
+FAIL no console errors (other than the breadcrumb key warning, #4157) (/organizations/<id>/workspaces/<id>/schedules: Each child in a list should have a unique "key" prop.%s%s See https://react.dev/link/warning-keys for more information. Check the render method of `tbody`. It was passed a child from Body.)
+HTTP errors seen by the page:
+  404 GET /avatar/258d8dc916db8cea2cafb6c3cd0cb0246efe061421dbd83ec3a350428cabda4f?d=404
+  403 HEAD /tfoutput/v1/organization/<id>/job/4/step/<id>
+
+30/31 checks passed

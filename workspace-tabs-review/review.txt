@@ -1,0 +1,11 @@
+PASS no breadcrumb below the tab bar on the first render
+PASS tab 1 shows networking before Back (https://terrakube.localhost/organizations/<id>/workspaces/<id>)
+PASS Back returns to the payments-api tab (payments-api https://terrakube.localhost/organizations/<id>/workspaces/<id>)
+PASS no tab was copied or lost (["networking","payments-api"])
+PASS Forward returns to the networking tab (networking https://terrakube.localhost/organizations/<id>/workspaces/<id>)
+PASS still the same two tabs (["networking","payments-api"])
+PASS restored tab names never show the loading placeholder (["networking","payments-api"])
+PASS no breadcrumb below the tab bar after the reload
+PASS tabs restored after the reload (["networking","payments-api"])
+
+9/9 checks passed

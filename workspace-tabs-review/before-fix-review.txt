@@ -1,0 +1,12 @@
+# review.mjs against the PR's previous UI build (local/terrakube-ui:pr4139), Compose stack on main
+PASS no breadcrumb below the tab bar on the first render
+PASS tab 1 shows networking before Back
+PASS Back returns to the payments-api tab
+FAIL no tab was copied or lost (["payments-api","payments-api"])
+PASS Forward returns to the networking tab
+PASS still the same two tabs (["networking","payments-api"])
+FAIL restored tab names never show the loading placeholder (["...","payments-api","networking"])
+PASS no breadcrumb below the tab bar after the reload
+PASS tabs restored after the reload (["networking","payments-api"])
+
+7/9 checks passed
