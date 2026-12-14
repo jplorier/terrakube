@@ -1,0 +1,17 @@
+   0s job 16 started on workspace outage-7 (time_sleep 60s)
+   0s job pending | Plan:pending Apply:pending
+   2s job queue | Plan:pending Apply:pending
+   6s job running | Apply:pending Plan:running
+  29s job queue | Apply:pending Plan:completed
+  35s job running | Plan:completed Apply:running
+  35s apply running
+  77s API DOWN: tk-airgap-terrakube-api-1 stopped for 300s
+  79s (API read failed: GET /organization/8287e832-144c-421e-88df-8cb236c276c4/job/16 -> 404 404 page not found
+)
+ 113s outbox holds: 10 11 12 13 14 15 16 9 16/1797214855246-000006.body 16/1797214855246-000006.json
+ 123s EXECUTOR RESTARTED (still without network)
+ 125s (API read failed: GET /organization/8287e832-144c-421e-88df-8cb236c276c4/job/16 -> 502 Bad Gateway)
+ 139s job running | Plan:completed Apply:running
+ 377s API BACK: started again
+ 957s job failed | Plan:completed Apply:failed
+ 957s RESULT job 16 failed Plan:completed Apply:failed

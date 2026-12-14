@@ -1,0 +1,11 @@
+   0s job 10 started on workspace outage-2 (time_sleep 400s)
+   0s job pending | 
+   2s job queue | Plan:pending Apply:pending
+   4s job running | Apply:pending Plan:running
+  22s job queue | Apply:pending Plan:completed
+  27s job running | Plan:completed Apply:running
+  27s apply running
+ 357s NETWORK CUT: tk-airgap-terrakube-executor-1 disconnected from tk-airgap_default for 120s
+ 478s NETWORK BACK: executor reconnected
+ 507s job completed | Plan:completed Apply:completed
+ 507s RESULT job 10 completed Plan:completed Apply:completed

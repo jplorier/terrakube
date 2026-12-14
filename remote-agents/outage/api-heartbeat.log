@@ -1,0 +1,60 @@
+2026-12-14T01:49:00.056Z  WARN 1 --- [ryBean_Worker-5] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has no executor heartbeat, waiting up to PT10M for its executor to come back before failing it
+2026-12-14T01:49:30.032Z  INFO 1 --- [ryBean_Worker-4] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT29.965S, waiting up to PT10M
+2026-12-14T01:50:00.067Z  INFO 1 --- [ryBean_Worker-1] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT1M0.012S, waiting up to PT10M
+2026-12-14T01:50:30.028Z  INFO 1 --- [ryBean_Worker-7] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT1M29.973S, waiting up to PT10M
+2026-12-14T01:51:00.040Z  INFO 1 --- [ryBean_Worker-7] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT1M59.985S, waiting up to PT10M
+2026-12-14T01:51:30.030Z  INFO 1 --- [ryBean_Worker-8] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT2M29.975S, waiting up to PT10M
+2026-12-14T01:52:00.058Z  INFO 1 --- [ryBean_Worker-3] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT3M0.003S, waiting up to PT10M
+2026-12-14T01:52:30.044Z  INFO 1 --- [ryBean_Worker-2] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT3M29.99S, waiting up to PT10M
+2026-12-14T01:53:00.038Z  INFO 1 --- [ryBean_Worker-6] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT3M59.983S, waiting up to PT10M
+2026-12-14T01:53:30.032Z  INFO 1 --- [ryBean_Worker-1] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT4M29.977S, waiting up to PT10M
+2026-12-14T01:54:00.040Z  INFO 1 --- [ryBean_Worker-5] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT4M59.986S, waiting up to PT10M
+2026-12-14T01:54:30.041Z  INFO 1 --- [ryBean_Worker-4] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT5M29.986S, waiting up to PT10M
+2026-12-14T01:55:00.038Z  INFO 1 --- [ryBean_Worker-2] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT5M59.983S, waiting up to PT10M
+2026-12-14T01:55:30.036Z  INFO 1 --- [ryBean_Worker-2] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT6M29.982S, waiting up to PT10M
+2026-12-14T01:56:00.048Z  INFO 1 --- [ryBean_Worker-7] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT6M59.993S, waiting up to PT10M
+2026-12-14T01:56:30.030Z  INFO 1 --- [ryBean_Worker-6] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT7M29.975S, waiting up to PT10M
+2026-12-14T01:57:00.045Z  INFO 1 --- [ryBean_Worker-3] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT7M59.991S, waiting up to PT10M
+2026-12-14T01:57:30.028Z  INFO 1 --- [ryBean_Worker-1] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT8M29.974S, waiting up to PT10M
+2026-12-14T01:58:00.045Z  INFO 1 --- [ryBean_Worker-1] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT8M59.99S, waiting up to PT10M
+2026-12-14T01:58:30.028Z  INFO 1 --- [ryBean_Worker-2] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT9M29.974S, waiting up to PT10M
+2026-12-14T01:59:00.041Z  INFO 1 --- [ryBean_Worker-4] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has had no executor heartbeat for PT9M59.987S, waiting up to PT10M
+2026-12-14T01:59:30.030Z  WARN 1 --- [ryBean_Worker-5] i.t.a.p.s.r.JobReconciliationSweep       : Job 13 has no executor heartbeat after PT15M36.489890494S, the executor that had it is gone - failing it
+2026-12-14T02:06:00.059Z  WARN 1 --- [ryBean_Worker-8] i.t.a.p.s.r.JobReconciliationSweep       : Job 14 has no executor heartbeat, waiting up to PT10M for its executor to come back before failing it
+2026-12-14T02:06:30.049Z  INFO 1 --- [ryBean_Worker-3] i.t.a.p.s.r.JobReconciliationSweep       : Job 14 has had no executor heartbeat for PT29.99S, waiting up to PT10M
+2026-12-14T02:07:00.097Z  INFO 1 --- [ryBean_Worker-7] i.t.a.p.s.r.JobReconciliationSweep       : Job 14 has had no executor heartbeat for PT1M0.038S, waiting up to PT10M
+2026-12-14T02:07:30.046Z  INFO 1 --- [ryBean_Worker-1] i.t.a.p.s.r.JobReconciliationSweep       : Job 14 has had no executor heartbeat for PT1M29.987S, waiting up to PT10M
+2026-12-14T02:08:00.068Z  INFO 1 --- [ryBean_Worker-6] i.t.a.p.s.r.JobReconciliationSweep       : Job 14 has had no executor heartbeat for PT2M0.01S, waiting up to PT10M
+2026-12-14T02:08:30.045Z  INFO 1 --- [ryBean_Worker-4] i.t.a.p.s.r.JobReconciliationSweep       : Job 14 has had no executor heartbeat for PT2M29.987S, waiting up to PT10M
+2026-12-14T02:09:00.057Z  INFO 1 --- [ryBean_Worker-2] i.t.a.p.s.r.JobReconciliationSweep       : Job 14 has had no executor heartbeat for PT2M59.997S, waiting up to PT10M
+2026-12-14T02:09:30.034Z  INFO 1 --- [ryBean_Worker-7] i.t.a.p.s.r.JobReconciliationSweep       : Job 14 has had no executor heartbeat for PT3M29.976S, waiting up to PT10M
+2026-12-14T02:10:00.046Z  INFO 1 --- [ryBean_Worker-8] i.t.a.p.s.r.JobReconciliationSweep       : Job 14 has had no executor heartbeat for PT3M59.986S, waiting up to PT10M
+2026-12-14T02:10:30.039Z  INFO 1 --- [ryBean_Worker-8] i.t.a.p.s.r.JobReconciliationSweep       : Job 14 has had no executor heartbeat for PT4M29.98S, waiting up to PT10M
+2026-12-14T02:11:00.049Z  INFO 1 --- [ryBean_Worker-7] i.t.a.p.s.r.JobReconciliationSweep       : Job 14 has had no executor heartbeat for PT4M59.991S, waiting up to PT10M
+2026-12-14T02:11:30.038Z  INFO 1 --- [ryBean_Worker-1] i.t.a.p.s.r.JobReconciliationSweep       : Job 14 has had no executor heartbeat for PT5M29.978S, waiting up to PT10M
+2026-12-14T02:12:00.040Z  INFO 1 --- [ryBean_Worker-3] i.t.a.p.s.r.JobReconciliationSweep       : Job 14 has had no executor heartbeat for PT5M59.981S, waiting up to PT10M
+2026-12-14T02:12:30.061Z  INFO 1 --- [ryBean_Worker-5] i.t.a.p.s.r.JobReconciliationSweep       : Job 14 has had no executor heartbeat for PT6M29.996S, waiting up to PT10M
+2026-12-14T02:13:00.047Z  INFO 1 --- [ryBean_Worker-6] i.t.a.p.s.r.JobReconciliationSweep       : Job 14 has had no executor heartbeat for PT6M59.989S, waiting up to PT10M
+2026-12-14T02:25:00.076Z  WARN 1 --- [ryBean_Worker-4] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has no executor heartbeat, waiting up to PT10M for its executor to come back before failing it
+2026-12-14T02:25:30.034Z  INFO 1 --- [ryBean_Worker-3] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT29.947S, waiting up to PT10M
+2026-12-14T02:26:00.040Z  INFO 1 --- [ryBean_Worker-5] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT59.965S, waiting up to PT10M
+2026-12-14T02:26:30.045Z  INFO 1 --- [ryBean_Worker-6] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT1M29.969S, waiting up to PT10M
+2026-12-14T02:27:00.053Z  INFO 1 --- [ryBean_Worker-8] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT1M59.978S, waiting up to PT10M
+2026-12-14T02:27:30.038Z  INFO 1 --- [ryBean_Worker-1] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT2M29.963S, waiting up to PT10M
+2026-12-14T02:28:00.037Z  INFO 1 --- [ryBean_Worker-7] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT2M59.961S, waiting up to PT10M
+2026-12-14T02:28:30.049Z  INFO 1 --- [ryBean_Worker-4] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT3M29.974S, waiting up to PT10M
+2026-12-14T02:29:00.079Z  INFO 1 --- [ryBean_Worker-2] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT4M0.003S, waiting up to PT10M
+2026-12-14T02:29:30.040Z  INFO 1 --- [ryBean_Worker-5] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT4M29.964S, waiting up to PT10M
+2026-12-14T02:30:00.068Z  INFO 1 --- [ryBean_Worker-2] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT4M59.992S, waiting up to PT10M
+2026-12-14T02:30:30.062Z  INFO 1 --- [ryBean_Worker-4] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT5M29.986S, waiting up to PT10M
+2026-12-14T02:31:00.057Z  INFO 1 --- [ryBean_Worker-5] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT5M59.981S, waiting up to PT10M
+2026-12-14T02:31:30.044Z  INFO 1 --- [ryBean_Worker-3] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT6M29.969S, waiting up to PT10M
+2026-12-14T02:32:00.059Z  INFO 1 --- [ryBean_Worker-8] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT6M59.983S, waiting up to PT10M
+2026-12-14T02:32:30.091Z  INFO 1 --- [ryBean_Worker-6] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT7M30.011S, waiting up to PT10M
+2026-12-14T02:33:00.049Z  INFO 1 --- [ryBean_Worker-1] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT7M59.974S, waiting up to PT10M
+2026-12-14T02:33:30.036Z  INFO 1 --- [ryBean_Worker-7] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT8M29.961S, waiting up to PT10M
+2026-12-14T02:34:00.048Z  INFO 1 --- [ryBean_Worker-2] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT8M59.972S, waiting up to PT10M
+2026-12-14T02:34:30.055Z  INFO 1 --- [ryBean_Worker-5] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has had no executor heartbeat for PT9M29.979S, waiting up to PT10M
+2026-12-14T02:35:00.079Z  WARN 1 --- [ryBean_Worker-7] i.t.a.p.s.r.JobReconciliationSweep       : Job 16 has no executor heartbeat after PT15M23.260674209S, the executor that had it is gone - failing it
+2026-12-14T02:21:25.179Z  INFO 1 --- [omcat-handler-5] i.t.a.p.s.c.TerraformStateController     : Saving HTTP backend state for org=8287e832-144c-421e-88df-8cb236c276c4 workspace=4436d359-9775-4dc8-b076-cae5cff7195d jobId=16 stepId=40ff297f-b8b5-429c-9ad7-1066
+2026-12-14T02:36:05.455Z  INFO 1 --- [at-handler-2134] i.t.a.p.s.c.TerraformStateController     : Saving HTTP backend state for org=8287e832-144c-421e-88df-8cb236c276c4 workspace=4436d359-9775-4dc8-b076-cae5cff7195d jobId=17 stepId=100f36ae-9545-47b3-9b29-28c2

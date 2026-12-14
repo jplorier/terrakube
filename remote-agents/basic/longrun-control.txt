@@ -1,0 +1,7 @@
+0s job 7 pending
+60s job 7 running
+121s job 7 running
+181s job 7 running
+242s job 7 running
+302s job 7 running
+job 7 failed after 342s Apply:failed Plan:completed

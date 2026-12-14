@@ -1,0 +1,9 @@
+0s job 6 pending
+60s job 6 running
+121s job 6 running
+181s job 6 running
+242s job 6 running
+302s job 6 running
+362s job 6 running
+423s job 6 running
+job 6 completed after 438s Apply:completed Plan:completed

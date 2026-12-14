@@ -1,0 +1,3 @@
+terrakube-api-1  | 2026-12-13T22:29:30.036Z  WARN 1 --- [ryBean_Worker-2] i.t.a.p.s.r.JobReconciliationSweep       : Job 7 has no Quartz trigger despite status running, recreating it
+terrakube-api-1  | 2026-12-13T22:35:00.125Z  WARN 1 --- [ryBean_Worker-4] i.t.a.p.s.r.JobReconciliationSweep       : Job 7 has no executor heartbeat after PT5M4.932536863S, the executor that had it is gone - failing it
+terrakube-api-1  | 2026-12-13T22:35:00.145Z  INFO 1 --- [ryBean_Worker-4] i.t.a.p.w.WorkspaceJobStatusService      : Updating last status for workspace long-run-control to failed (job 7 is failed)

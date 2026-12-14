@@ -1,0 +1,31 @@
+***************************************
+Initializing Terrakube Job 3 Step aea35727-8845-4c1d-9b05-53e6d64696f7
+Running Terraform 1.9.8
+
+
+***************************************
+Running Terraform Init: 
+Initializing the backend...
+
+Successfully configured the backend "http"! Terraform will automatically
+use this backend unless the backend configuration changes.
+Initializing provider plugins...
+- Finding latest version of hashicorp/null...
+- Finding latest version of hashicorp/time...
+- Installing hashicorp/null v3.3.2...
+- Installed hashicorp/null v3.3.2 (signed by HashiCorp)
+- Installing hashicorp/time v0.14.2...
+- Installed hashicorp/time v0.14.2 (signed by HashiCorp)
+Terraform has created a lock file .terraform.lock.hcl to record the provider
+selections it made above. Include this file in your version control repository
+so that Terraform can guarantee to make the same selections by default when
+you run "terraform init" in the future.
+
+Terraform has been successfully initialized!
+***************************************
+Running Terraform APPLY
+***************************************
+time_sleep.wait_30_seconds: Modifying... [id=2026-12-13T22:00:26Z]
+time_sleep.wait_30_seconds: Modifications complete after 0s [id=2026-12-13T22:00:26Z]
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+Outputs: 0

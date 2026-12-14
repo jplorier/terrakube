@@ -1,0 +1,44 @@
+***************************************
+Initializing Terrakube Job 9 Step 34d3d0cc-1b04-4cfb-9ae0-2879202ef88d
+Running Terraform 1.9.8
+
+
+***************************************
+Running Terraform Init: 
+Initializing the backend...
+
+Successfully configured the backend "http"! Terraform will automatically
+use this backend unless the backend configuration changes.
+Initializing provider plugins...
+- Finding latest version of hashicorp/null...
+- Finding latest version of hashicorp/time...
+- Installing hashicorp/time v0.14.2...
+- Installed hashicorp/time v0.14.2 (signed by HashiCorp)
+- Installing hashicorp/null v3.3.2...
+- Installed hashicorp/null v3.3.2 (signed by HashiCorp)
+Terraform has created a lock file .terraform.lock.hcl to record the provider
+selections it made above. Include this file in your version control repository
+so that Terraform can guarantee to make the same selections by default when
+you run "terraform init" in the future.
+
+Terraform has been successfully initialized!
+***************************************
+Running Terraform APPLY
+***************************************
+null_resource.previous: Creating...
+null_resource.previous: Creation complete after 0s [id=4036087282872156879]
+time_sleep.wait_30_seconds: Creating...
+time_sleep.wait_30_seconds: Still creating... [10s elapsed]
+time_sleep.wait_30_seconds: Still creating... [20s elapsed]
+time_sleep.wait_30_seconds: Still creating... [30s elapsed]
+time_sleep.wait_30_seconds: Still creating... [40s elapsed]
+time_sleep.wait_30_seconds: Still creating... [50s elapsed]
+time_sleep.wait_30_seconds: Still creating... [1m0s elapsed]
+time_sleep.wait_30_seconds: Still creating... [1m10s elapsed]
+time_sleep.wait_30_seconds: Still creating... [1m20s elapsed]
+time_sleep.wait_30_seconds: Still creating... [1m30s elapsed]
+time_sleep.wait_30_seconds: Creation complete after 1m30s [id=2026-12-14T00:50:58Z]
+null_resource.next: Creating...
+null_resource.next: Creation complete after 0s [id=6982287752776516468]
+Apply complete! Resources: 3 added, 0 changed, 0 destroyed.
+Outputs: 0

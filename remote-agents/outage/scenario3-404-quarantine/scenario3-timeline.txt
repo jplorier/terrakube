@@ -1,0 +1,9 @@
+   0s job 15 started on workspace outage-6 (time_sleep 60s)
+   0s job queue | Plan:pending Apply:pending
+   4s job running | Apply:pending Plan:running
+  25s job queue | Apply:pending Plan:completed
+  27s job running | Plan:completed Apply:running
+  27s apply running
+  68s API DOWN: tk-airgap-terrakube-api-1 stopped for 300s
+  70s (API read failed: GET /organization/8287e832-144c-421e-88df-8cb236c276c4/job/15 -> 404 404 page not found
+)
