@@ -386,6 +386,74 @@ class JobReconciliationSweepTest {
         verify(jobRepository, times(0)).updateStatusByIdAndStatusIn(eq(JobStatus.failed), eq(22), any());
     }
 
+    private JobReconciliationSweep tolerantSubject(long toleranceSeconds) {
+        JobReconciliationSweep sweep = subject();
+        sweep.heartbeatLossToleranceSeconds = toleranceSeconds;
+        return sweep;
+    }
+
+    private Job runningJobWithoutHeartbeat(int id) throws Exception {
+        Job running = job(id, JobStatus.running);
+        running.setUpdatedDate(new Date(System.currentTimeMillis() - 350_000));
+        doReturn(List.of(running)).when(jobRepository)
+                .findAllByStatusInOrderByIdAsc(JobReconciliationSweep.ACTIVE_STATUSES);
+        doReturn(true).when(scheduler).checkExists(new JobKey("TerrakubeV2_Job_" + id));
+        doReturn(false).when(redisTemplate).hasKey("executor-job-heartbeat:" + id);
+        return running;
+    }
+
+    @Test
+    void withALossToleranceTheFirstSweepThatMissesTheHeartbeatOnlyRecordsIt() throws Exception {
+        runningJobWithoutHeartbeat(60);
+        doReturn(true).when(valueOperations).setIfAbsent(eq("executor-job-heartbeat-lost:60"), any(), any(java.time.Duration.class));
+
+        tolerantSubject(900).execute(null);
+
+        verify(jobRepository, times(0)).updateStatusByIdAndStatusIn(eq(JobStatus.failed), eq(60), any());
+        verify(valueOperations).setIfAbsent(eq("executor-job-heartbeat-lost:60"), any(), eq(java.time.Duration.ofSeconds(2100)));
+    }
+
+    @Test
+    void withALossToleranceAJobIsLeftAloneWhileTheHeartbeatHasBeenMissingForLess() throws Exception {
+        runningJobWithoutHeartbeat(61);
+        doReturn(false).when(valueOperations).setIfAbsent(eq("executor-job-heartbeat-lost:61"), any(), any(java.time.Duration.class));
+        doReturn(System.currentTimeMillis() - 600_000).when(valueOperations).get("executor-job-heartbeat-lost:61");
+
+        tolerantSubject(900).execute(null);
+
+        verify(jobRepository, times(0)).updateStatusByIdAndStatusIn(eq(JobStatus.failed), eq(61), any());
+    }
+
+    @Test
+    void withALossToleranceAJobIsFailedOnceTheHeartbeatHasBeenMissingLongerThanIt() throws Exception {
+        Job running = runningJobWithoutHeartbeat(62);
+        doReturn(false).when(valueOperations).setIfAbsent(eq("executor-job-heartbeat-lost:62"), any(), any(java.time.Duration.class));
+        doReturn(System.currentTimeMillis() - 901_000).when(valueOperations).get("executor-job-heartbeat-lost:62");
+        doReturn(1).when(jobRepository).updateStatusByIdAndStatusIn(JobStatus.failed, 62, List.of(JobStatus.queue, JobStatus.running));
+        doReturn(true).when(scheduler).deleteJob(new JobKey("TerrakubeV2_Job_62"));
+
+        tolerantSubject(900).execute(null);
+
+        verify(jobRepository, times(1)).updateStatusByIdAndStatusIn(JobStatus.failed, 62, List.of(JobStatus.queue, JobStatus.running));
+        verify(redisTemplate).delete("executor-job-heartbeat-lost:62");
+        org.junit.jupiter.api.Assertions.assertEquals(JobStatus.failed, running.getStatus());
+    }
+
+    @Test
+    void withALossToleranceAHeartbeatThatCameBackClearsTheMark() throws Exception {
+        Job running = job(63, JobStatus.running);
+        running.setUpdatedDate(new Date(System.currentTimeMillis() - 350_000));
+        doReturn(List.of(running)).when(jobRepository)
+                .findAllByStatusInOrderByIdAsc(JobReconciliationSweep.ACTIVE_STATUSES);
+        doReturn(true).when(scheduler).checkExists(new JobKey("TerrakubeV2_Job_63"));
+        doReturn(true).when(redisTemplate).hasKey("executor-job-heartbeat:63");
+
+        tolerantSubject(900).execute(null);
+
+        verify(redisTemplate).delete("executor-job-heartbeat-lost:63");
+        verify(jobRepository, times(0)).updateStatusByIdAndStatusIn(eq(JobStatus.failed), eq(63), any());
+    }
+
     @Test
     void doesNotFailAJobWhenRedisIsUnreachableDuringTheHeartbeatCheck() throws Exception {
         Job running = job(23, JobStatus.running);

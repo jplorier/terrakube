@@ -2,6 +2,8 @@ package io.terrakube.executor.plugin.tfstate.http;
 
 import io.terrakube.executor.plugin.tfstate.TerraformState;
 import io.terrakube.executor.plugin.tfstate.TerraformStatePathService;
+import io.terrakube.executor.plugin.tfstate.api.ApiDelivery;
+import io.terrakube.executor.plugin.tfstate.api.ApiTerraformStateImpl;
 import io.terrakube.executor.service.logs.StepOutputBuffer;
 import io.terrakube.executor.service.logs.StepOutputPartWriter;
 import io.terrakube.executor.service.mode.TerraformJob;
@@ -15,14 +17,23 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.File;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -148,7 +159,7 @@ class HttpTerraformStateImplTest {
         File workingDir = tempDir.toFile();
         TerraformJob job = new TerraformJob();
         StepOutputBuffer buffer = new StepOutputBuffer();
-        StepOutputPartWriter.PartSource partSource = org.mockito.Mockito.mock(StepOutputPartWriter.PartSource.class);
+        StepOutputPartWriter.PartSource partSource = mock(StepOutputPartWriter.PartSource.class);
         byte[] patchBytes = new byte[] { 1, 2, 3 };
 
         when(delegate.saveTerraformPlan(ORG_ID, WS_ID, JOB_ID, STEP_ID, workingDir)).thenReturn("plan-url");
@@ -199,5 +210,81 @@ class HttpTerraformStateImplTest {
     @Test
     void rejectsBackendConfigArgumentsBecauseItReplacesTheWorkspaceBackend() {
         assertTrue(httpTerraformState.rejectsBackendConfigArguments());
+    }
+
+    @Test
+    void theCliRetriesTheBackendForTheOutageTolerance() {
+        when(workspaceSecurity.generateAccessToken(anyInt(), anyString(), anyString(), anyString(), anyString())).thenReturn("runner");
+        HttpTerraformStateImpl tolerant = HttpTerraformStateImpl.builder()
+                .terraformStatePathService(terraformStatePathService)
+                .workspaceSecurity(workspaceSecurity)
+                .outageTolerance(Duration.ofMinutes(15))
+                .build();
+
+        Map<String, String> env = tolerant.getBackendEnvironmentVariables(ORG_ID, WS_ID, JOB_ID, STEP_ID);
+
+        // Waits of 1, 2, 4, 8, 16 then 30 seconds: 34 retries cover 15 minutes.
+        assertEquals("34", env.get("TF_HTTP_RETRY_MAX"));
+        assertEquals("1", env.get("TF_HTTP_RETRY_WAIT_MIN"));
+        assertEquals("30", env.get("TF_HTTP_RETRY_WAIT_MAX"));
+        assertEquals("runner", env.get("TF_HTTP_PASSWORD"));
+    }
+
+    @Test
+    void withoutAToleranceTheCliKeepsItsOwnRetries() {
+        Map<String, String> env = httpTerraformState.getBackendEnvironmentVariables(ORG_ID, WS_ID, JOB_ID, STEP_ID);
+
+        assertFalse(env.containsKey("TF_HTTP_RETRY_MAX"));
+    }
+
+    @Test
+    void theStateTerraformCouldNotSaveIsSentThroughTheApi() throws Exception {
+        ApiTerraformStateImpl api =
+                mock(ApiTerraformStateImpl.class);
+        ApiDelivery delivery =
+                mock(ApiDelivery.class);
+        when(api.delivery()).thenReturn(delivery);
+        HttpTerraformStateImpl withApi = HttpTerraformStateImpl.builder()
+                .terraformStatePathService(terraformStatePathService)
+                .delegate(api)
+                .build();
+        Path errored = Files.writeString(tempDir.resolve("errored.tfstate"), "{\"serial\":9}");
+                doAnswer(invocation -> {
+            // The outbox reads the file while it is still there.
+            try (InputStream in = invocation.<ApiDelivery.BodySource>getArgument(2).open()) {
+                assertEquals("{\"serial\":9}", new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            }
+            return null;
+        }).when(delivery).pushState(anyString(), anyString(), any(), any());
+
+        assertTrue(withApi.saveErroredState(job(), tempDir.toFile()));
+
+        verify(delivery).pushState(anyString(),
+                eq("/tfstate/v1/organization/" + ORG_ID + "/workspace/" + WS_ID + "/backend/terraform.tfstate"),
+                any(),
+                eq(new ApiDelivery.Scope(ORG_ID, WS_ID, JOB_ID, STEP_ID)));
+        assertFalse(Files.exists(errored));
+    }
+
+    @Test
+    void anErroredStateIsLeftAloneWithoutTheApiBackend() throws Exception {
+        Path errored = Files.writeString(tempDir.resolve("errored.tfstate"), "{}");
+
+        assertFalse(httpTerraformState.saveErroredState(job(), tempDir.toFile()));
+        assertTrue(Files.exists(errored));
+    }
+
+    @Test
+    void nothingHappensWhenTerraformSavedItsState() {
+        assertFalse(httpTerraformState.saveErroredState(job(), tempDir.toFile()));
+    }
+
+    private static TerraformJob job() {
+        TerraformJob job = new TerraformJob();
+        job.setOrganizationId(ORG_ID);
+        job.setWorkspaceId(WS_ID);
+        job.setJobId(JOB_ID);
+        job.setStepId(STEP_ID);
+        return job;
     }
 }

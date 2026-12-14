@@ -32,6 +32,17 @@ public interface TerraformState {
         return false;
     }
 
+    /**
+     * Saves the state Terraform could not write to its backend at the end of an apply or destroy (it leaves it in
+     * {@code errored.tfstate} in the working directory), so the resources it changed are not forgotten when the
+     * working directory is removed.
+     *
+     * @return true when the state was saved and {@code errored.tfstate} removed
+     */
+    default boolean saveErroredState(TerraformJob terraformJob, File workingDirectory) {
+        return false;
+    }
+
     String saveTerraformPlan(String organizationId, String workspaceId, String jobId, String stepId, File workingDirectory);
 
     boolean downloadTerraformPlan(String organizationId, String workspaceId, String jobId, String stepId, File workingDirectory);

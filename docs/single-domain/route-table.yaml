@@ -58,6 +58,7 @@ routes:
       - /notification/v1
       - /vcs/v1
       - /policy/v1
+      - /executor/v1        # executor heartbeat (remote agents without Redis)
       - /importer
       - /admin/v1
       - /migrate/v1

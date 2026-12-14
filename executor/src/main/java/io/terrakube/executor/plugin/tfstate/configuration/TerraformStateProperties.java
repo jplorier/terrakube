@@ -21,5 +21,15 @@ public class TerraformStateProperties {
     private int apiConnectTimeoutSeconds = 10;
     /** ApiTerraformStateImpl: how long one request may take until the API answers, the upload included. */
     private int apiRequestTimeoutSeconds = 600;
+    /**
+     * ApiTerraformStateImpl: how long to keep trying a request the API does not answer (a network drop, an API
+     * restart) before the step fails. 0 keeps the short retries of the other backends.
+     */
+    private int apiOutageToleranceSeconds = 0;
+    /**
+     * ApiTerraformStateImpl: where writes wait until the API confirms them. On a persistent volume, what could not
+     * be sent before a restart is sent afterwards. Empty: a temporary directory.
+     */
+    private String apiOutboxDirectory = "";
 }
 

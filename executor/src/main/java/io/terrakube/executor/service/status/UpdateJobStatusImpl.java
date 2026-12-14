@@ -1,8 +1,11 @@
 package io.terrakube.executor.service.status;
 
-import lombok.AllArgsConstructor;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import feign.FeignException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import io.terrakube.client.TerrakubeClient;
 import io.terrakube.client.model.organization.job.Job;
@@ -14,13 +17,13 @@ import io.terrakube.client.model.organization.job.step.StepRequest;
 import io.terrakube.executor.configuration.ExecutorFlagsProperties;
 import io.terrakube.executor.plugin.tfstate.TerraformOutputPathService;
 import io.terrakube.executor.plugin.tfstate.TerraformState;
+import io.terrakube.executor.plugin.tfstate.api.ApiDelivery;
 import io.terrakube.executor.service.artifact.ArtifactPackagingService;
 import io.terrakube.executor.service.logs.StepOutputBuffer;
 import io.terrakube.executor.service.mode.TerraformJob;
 
 @Slf4j
 @Service
-@AllArgsConstructor
 public class UpdateJobStatusImpl implements UpdateJobStatus {
 
 
@@ -31,6 +34,26 @@ public class UpdateJobStatusImpl implements UpdateJobStatus {
     private ExecutorFlagsProperties executorFlagsProperties;
 
     private TerraformOutputPathService terraformOutputPathService;
+
+    private static final ObjectMapper JSON_API = new ObjectMapper().setSerializationInclusion(JsonInclude.Include.NON_NULL);
+
+    // TerraformStateType=ApiTerraformStateImpl: the final step and job updates go through the outbox of the state
+    // backend, after the output and state they report on, so a job is never completed before those have arrived.
+    private ApiDelivery apiDelivery;
+
+    public UpdateJobStatusImpl(TerrakubeClient terrakubeClient, TerraformState terraformOutput,
+                               ExecutorFlagsProperties executorFlagsProperties,
+                               TerraformOutputPathService terraformOutputPathService) {
+        this.terrakubeClient = terrakubeClient;
+        this.terraformOutput = terraformOutput;
+        this.executorFlagsProperties = executorFlagsProperties;
+        this.terraformOutputPathService = terraformOutputPathService;
+    }
+
+    @Autowired(required = false)
+    public void setApiDelivery(ApiDelivery apiDelivery) {
+        this.apiDelivery = apiDelivery;
+    }
 
     @Override
     public void setRunningStatus(TerraformJob terraformJob, String commitId) {
@@ -192,7 +215,22 @@ public class UpdateJobStatusImpl implements UpdateJobStatus {
         JobRequest jobRequest = new JobRequest();
         jobRequest.setData(updateJob);
 
-        terrakubeClient.updateJob(jobRequest, job.getRelationships().getOrganization().getData().getId(), job.getId());
+        String jobOrganizationId = job.getRelationships().getOrganization().getData().getId();
+        if (apiDelivery != null) {
+            apiDelivery.sendJson("job-update", "the status of job " + jobId, "PATCH",
+                    String.format("/api/v1/organization/%s/job/%s", jobOrganizationId, job.getId()), json(jobRequest),
+                    new ApiDelivery.Scope(jobOrganizationId, null, jobId, stepId));
+        } else {
+            terrakubeClient.updateJob(jobRequest, jobOrganizationId, job.getId());
+        }
+    }
+
+    private static byte[] json(Object request) {
+        try {
+            return JSON_API.writeValueAsBytes(request);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Could not write the request as JSON: " + e.getMessage(), e);
+        }
     }
 
     /**
@@ -248,6 +286,12 @@ public class UpdateJobStatusImpl implements UpdateJobStatus {
         StepRequest stepRequest = new StepRequest();
         stepRequest.setData(step);
 
+        if (apiDelivery != null) {
+            apiDelivery.sendJson("step-update", "the status of job " + jobId + " step " + stepId, "PATCH",
+                    String.format("/api/v1/organization/%s/job/%s/step/%s", organizationId, jobId, stepId), json(stepRequest),
+                    new ApiDelivery.Scope(organizationId, null, jobId, stepId));
+            return outputSaved;
+        }
         try {
             terrakubeClient.updateStep(stepRequest, organizationId, jobId, stepId);
         } catch (FeignException e) {

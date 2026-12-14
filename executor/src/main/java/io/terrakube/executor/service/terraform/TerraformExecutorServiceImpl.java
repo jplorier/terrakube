@@ -1137,6 +1137,17 @@ public class TerraformExecutorServiceImpl implements TerraformExecutor {
     private void handleTerraformStateChange(TerraformJob terraformJob, File terraformWorkingDirectory, File executorTempDirectory,
                                             Consumer<String> outputConsumer)
             throws IOException, ExecutionException, InterruptedException {
+        // First, so that show and state pull below read the state this run produced.
+        try {
+            if (terraformState.saveErroredState(terraformJob, terraformWorkingDirectory)) {
+                outputConsumer.accept("Terraform could not save the state to its backend. The executor saved the state "
+                        + "Terraform left (errored.tfstate) through the Terrakube API.");
+            }
+        } catch (RuntimeException e) {
+            log.error("Could not save the errored state of job {}: {}", terraformJob.getJobId(), e.getMessage());
+            outputConsumer.accept("Terraform could not save the state to its backend, and the executor could not save "
+                    + "it either: " + e.getMessage());
+        }
         log.info("Running Terraform show");
         TextStringBuilder jsonState = new TextStringBuilder();
         TextStringBuilder rawTfState = new TextStringBuilder();
