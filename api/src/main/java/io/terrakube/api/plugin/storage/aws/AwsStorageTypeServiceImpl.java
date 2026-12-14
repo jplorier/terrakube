@@ -452,4 +452,61 @@ public class AwsStorageTypeServiceImpl implements StorageTypeService {
             return false;
         }
     }
+
+    private static final String ARTIFACTS_LOCATION = "plan-artifacts/%s/%s/%s/%s/plan-artifacts.tar.gz";
+    private static final String BUCKET_HISTORY_RAW_STATE = "tfstate/%s/%s/state/%s.raw.json";
+
+    @Override
+    public void uploadStepOutput(String organizationId, String jobId, String stepId, byte[] data) {
+        uploadBytesToBucket(bucketName, String.format(BUCKET_LOCATION_OUTPUT, organizationId, jobId, stepId), data, null);
+    }
+
+    @Override
+    public void uploadStepOutputPart(String organizationId, String jobId, String stepId, int partNumber, byte[] data) {
+        uploadBytesToBucket(bucketName, outputPartsPrefix(organizationId, jobId, stepId) + StorageTypeService.outputPartName(partNumber), data, null);
+    }
+
+    @Override
+    public void deleteStepOutputParts(String organizationId, String jobId, String stepId) {
+        String prefix = outputPartsPrefix(organizationId, jobId, stepId);
+        storageRetryMetrics.withRetry("aws", "delete", () -> {
+            deleteAllUnder(prefix);
+            return null;
+        });
+    }
+
+    @Override
+    public void uploadTerraformPlan(String organizationId, String workspaceId, String jobId, String stepId, byte[] data) {
+        uploadBytesToBucket(bucketName, String.format(BUCKET_STATE_LOCATION, organizationId, workspaceId, jobId, stepId), data, null);
+    }
+
+    @Override
+    public void uploadTerraformPlanJson(String organizationId, String workspaceId, String jobId, String stepId, byte[] data) {
+        uploadBytesToBucket(bucketName, String.format(BUCKET_STATE_LOCATION, organizationId, workspaceId, jobId, stepId) + ".json", data, "application/json");
+    }
+
+    @Override
+    public byte[] getTerraformPlanJson(String organizationId, String workspaceId, String jobId, String stepId) {
+        return downloadObjectFromBucket(bucketName, String.format(BUCKET_STATE_LOCATION, organizationId, workspaceId, jobId, stepId) + ".json");
+    }
+
+    @Override
+    public void uploadStateHistoryRaw(String organizationId, String workspaceId, String historyId, byte[] data) {
+        uploadBytesToBucket(bucketName, String.format(BUCKET_HISTORY_RAW_STATE, organizationId, workspaceId, historyId), data, null);
+    }
+
+    @Override
+    public void uploadPlanArtifacts(String organizationId, String workspaceId, String jobId, String stepId, byte[] data) {
+        uploadBytesToBucket(bucketName, String.format(ARTIFACTS_LOCATION, organizationId, workspaceId, jobId, stepId), data, "application/gzip");
+    }
+
+    @Override
+    public byte[] getPlanArtifacts(String organizationId, String workspaceId, String jobId, String stepId) {
+        return downloadObjectFromBucket(bucketName, String.format(ARTIFACTS_LOCATION, organizationId, workspaceId, jobId, stepId));
+    }
+
+    @Override
+    public void saveSpooledContextPatch(String organizationId, String jobId, String stepId, String phase, byte[] data) {
+        uploadBytesToBucket(bucketName, String.format(CONTEXT_SPOOL_LOCATION, organizationId, jobId, stepId, phase), data, "application/gzip");
+    }
 }

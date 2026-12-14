@@ -12,6 +12,7 @@ import io.terrakube.executor.plugin.tfstate.TerraformOutputPathService;
 import io.terrakube.executor.plugin.tfstate.TerraformState;
 import io.terrakube.executor.plugin.tfstate.TerraformStateMetadataService;
 import io.terrakube.executor.plugin.tfstate.TerraformStatePathService;
+import io.terrakube.executor.plugin.tfstate.api.ApiTerraformStateImpl;
 import io.terrakube.executor.plugin.tfstate.aws.AwsTerraformStateImpl;
 import io.terrakube.executor.plugin.tfstate.aws.AwsTerraformStateProperties;
 import io.terrakube.executor.plugin.tfstate.azure.AzureTerraformStateImpl;
@@ -39,6 +40,7 @@ import software.amazon.awssdk.services.s3.S3Configuration;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
+import java.time.Duration;
 
 @Slf4j
 @AllArgsConstructor
@@ -183,6 +185,29 @@ public class TerraformStateAutoConfiguration {
                             .workspaceSecurity(workspaceSecurity)
                             .delegate(localDelegate)
                             .tokenTtlMinutes(terraformStateProperties != null ? terraformStateProperties.getHttpTokenTtlMinutes() : 360)
+                            .build();
+                    break;
+                case ApiTerraformStateImpl:
+                    // For an executor that reaches the API and nothing else: no object storage, no shared volume.
+                    if (workspaceSecurity == null) {
+                        throw new IllegalStateException("TerraformStateType=ApiTerraformStateImpl needs the executor's WorkspaceSecurity to sign its requests to the API");
+                    }
+                    TerraformState apiDelegate = ApiTerraformStateImpl.builder()
+                            .apiUrl(terraformStatePathService.getApiUrl())
+                            .terrakubeClient(terrakubeClient)
+                            .terraformStatePathService(terraformStatePathService)
+                            .terraformOutputPathService(terraformOutputPathService)
+                            .terraformStateMetadataService(terraformStateMetadataService)
+                            .storageRetryMetrics(storageRetryMetrics)
+                            .workspaceSecurity(workspaceSecurity)
+                            .connectTimeout(Duration.ofSeconds(terraformStateProperties.getApiConnectTimeoutSeconds()))
+                            .requestTimeout(Duration.ofSeconds(terraformStateProperties.getApiRequestTimeoutSeconds()))
+                            .build();
+                    terraformState = HttpTerraformStateImpl.builder()
+                            .terraformStatePathService(terraformStatePathService)
+                            .workspaceSecurity(workspaceSecurity)
+                            .delegate(apiDelegate)
+                            .tokenTtlMinutes(terraformStateProperties.getHttpTokenTtlMinutes())
                             .build();
                     break;
                 default:

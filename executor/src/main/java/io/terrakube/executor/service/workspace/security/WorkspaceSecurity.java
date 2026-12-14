@@ -25,6 +25,17 @@ public interface WorkspaceSecurity {
         return generateAccessToken(minutes, workspaceId);
     }
 
+    /**
+     * A token of the executor itself (no workspaceId, so the API classifies it as EXECUTOR_SERVICE) that names
+     * the job, and the step when given, it is sent for. The executor storage endpoints accept it for that job only.
+     */
+    default String generateServiceToken(int minutes, String organizationId, String jobId, String stepId) {
+        if (jobId == null || jobId.isBlank()) {
+            throw new IllegalArgumentException("An executor service token is always for one job: jobId is required");
+        }
+        return generateAccessToken(minutes, organizationId, null, jobId, stepId);
+    }
+
     default void cleanTerraformCredentials() {
     }
 }

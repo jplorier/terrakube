@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.mockito.Mock;
 import org.quartz.Scheduler;
+import org.quartz.SchedulerException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -137,6 +138,42 @@ class ServerApplicationTests {
         WireMock.configureFor("localhost", wireMockServer.port());
     }
 
+    private boolean resumeSchedulerAfterTest;
+
+    /**
+     * Puts Quartz in standby and waits for running jobs to finish. Scheduled jobs left by earlier
+     * tests call the shared Redis mocks, and Mockito stubbing is not thread-safe: a job hitting a
+     * mock mid-stubbing steals or breaks the stub. Call from @BeforeEach, undo with {@link #resumeScheduler()}.
+     */
+    protected void pauseScheduler() throws SchedulerException {
+        // |=: a second pause before resume must not forget that the first one owes a resume.
+        resumeSchedulerAfterTest |= scheduler.isStarted() && !scheduler.isInStandbyMode();
+        scheduler.standby();
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (!scheduler.getCurrentlyExecutingJobs().isEmpty()) {
+            if (System.currentTimeMillis() > deadline) {
+                // The Spring context is shared across classes: leaving Quartz in standby here would stall
+                // every later test that needs a job to progress, far from the cause.
+                resumeScheduler();
+                throw new IllegalStateException("Quartz jobs still running after 10 seconds");
+            }
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                resumeScheduler();
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
+    protected void resumeScheduler() throws SchedulerException {
+        if (resumeSchedulerAfterTest) {
+            resumeSchedulerAfterTest = false;
+            scheduler.start();
+        }
+    }
+
     @AfterAll
     public void stopServer() {
         wireMockServer.stop();
@@ -163,6 +200,26 @@ class ServerApplicationTests {
 
     public String generateExecutorToken() {
         return generateSystemToken("TerrakubeInternal (EXECUTOR)", new HashMap<>());
+    }
+
+    /** A running job in a workspace, for a test that acts as the executor of that job. */
+    public io.terrakube.api.rs.job.Job newRunningJob(String organizationId, String workspaceId) {
+        io.terrakube.api.rs.job.Job job = new io.terrakube.api.rs.job.Job();
+        job.setOrganization(organizationRepository.findById(UUID.fromString(organizationId)).orElseThrow());
+        job.setWorkspace(workspaceRepository.findById(UUID.fromString(workspaceId)).orElseThrow());
+        job.setStatus(io.terrakube.api.rs.job.JobStatus.running);
+        return jobRepository.saveAndFlush(job);
+    }
+
+    /** What the executor daemon sends for a job: a token that names that job. */
+    public String generateExecutorToken(int jobId) {
+        return generateSystemToken("TerrakubeInternal (EXECUTOR)", new HashMap<>(Map.of("jobId", String.valueOf(jobId))));
+    }
+
+    /** What the executor daemon sends when it reports on one step of a job. */
+    public String generateExecutorToken(int jobId, Object stepId) {
+        return generateSystemToken("TerrakubeInternal (EXECUTOR)",
+                new HashMap<>(Map.of("jobId", String.valueOf(jobId), "stepId", String.valueOf(stepId))));
     }
 
     public String generateRegistryToken() {

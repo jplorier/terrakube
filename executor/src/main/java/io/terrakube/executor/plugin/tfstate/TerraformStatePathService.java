@@ -21,6 +21,11 @@ public class TerraformStatePathService {
     @Value("${io.terrakube.api.url}")
     private String apiUrl;
 
+    /** {@code io.terrakube.api.url}, the URL the executor itself calls the API on. */
+    public String getApiUrl() {
+        return apiUrl;
+    }
+
     public String getStateJsonPath(String organizationId, String workspaceId, String stateFilename) {
         log.info("File State Json: {}", String.format(GENERIC_JSON_PATH, this.apiUrl, organizationId, workspaceId, stateFilename));
         return String.format(GENERIC_JSON_PATH, this.apiUrl, organizationId, workspaceId, stateFilename);
