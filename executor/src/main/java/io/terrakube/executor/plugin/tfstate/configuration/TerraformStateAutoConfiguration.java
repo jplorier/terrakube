@@ -202,11 +202,14 @@ public class TerraformStateAutoConfiguration {
                             .workspaceSecurity(workspaceSecurity)
                             .connectTimeout(Duration.ofSeconds(terraformStateProperties.getApiConnectTimeoutSeconds()))
                             .requestTimeout(Duration.ofSeconds(terraformStateProperties.getApiRequestTimeoutSeconds()))
+                            .outageTolerance(Duration.ofSeconds(Math.max(0, terraformStateProperties.getApiOutageToleranceSeconds())))
+                            .outboxDirectory(outboxDirectory(terraformStateProperties.getApiOutboxDirectory()))
                             .build();
                     terraformState = HttpTerraformStateImpl.builder()
                             .terraformStatePathService(terraformStatePathService)
                             .workspaceSecurity(workspaceSecurity)
                             .delegate(apiDelegate)
+                            .outageTolerance(cliRetryWindow(terraformStateProperties))
                             .tokenTtlMinutes(terraformStateProperties.getHttpTokenTtlMinutes())
                             .build();
                     break;
@@ -250,5 +253,31 @@ public class TerraformStateAutoConfiguration {
 
     private AwsBasicCredentials getAwsBasicCredentials(AwsTerraformStateProperties awsTerraformStateProperties) {
         return AwsBasicCredentials.create(awsTerraformStateProperties.getAccessKey(), awsTerraformStateProperties.getSecretKey());
+    }
+
+    // While the CLI retries, the new state exists only in its memory, and a restart of the executor loses it. With
+    // a persistent outbox the CLI gives up after two minutes instead: it then leaves errored.tfstate, which the
+    // executor keeps in the outbox and sends for the rest of the tolerance.
+    private static Duration cliRetryWindow(TerraformStateProperties properties) {
+        Duration tolerance = Duration.ofSeconds(Math.max(0, properties.getApiOutageToleranceSeconds()));
+        boolean persistentOutbox = properties.getApiOutboxDirectory() != null && !properties.getApiOutboxDirectory().isBlank();
+        Duration cap = Duration.ofMinutes(2);
+        return persistentOutbox && tolerance.compareTo(cap) > 0 ? cap : tolerance;
+    }
+
+    /** The outbox of ApiTerraformStateImpl, created now so a directory that cannot be written stops the executor at start. */
+    private static java.nio.file.Path outboxDirectory(String configured) {
+        if (configured == null || configured.isBlank()) {
+            return null;
+        }
+        try {
+            java.nio.file.Path directory = java.nio.file.Files.createDirectories(java.nio.file.Path.of(configured));
+            if (!java.nio.file.Files.isWritable(directory)) {
+                throw new IllegalStateException("ExecutorOutboxDirectory " + directory + " is not writable");
+            }
+            return directory;
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Could not create ExecutorOutboxDirectory " + configured + ": " + e.getMessage(), e);
+        }
     }
 }

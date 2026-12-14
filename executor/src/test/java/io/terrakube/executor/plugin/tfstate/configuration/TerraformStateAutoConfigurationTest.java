@@ -25,6 +25,7 @@ import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -62,6 +63,36 @@ class TerraformStateAutoConfigurationTest {
         HttpTerraformStateImpl httpState = assertInstanceOf(HttpTerraformStateImpl.class, state);
         assertInstanceOf(LocalTerraformStateImpl.class, httpState.getDelegate());
         assertEquals(360, httpState.getTokenTtlMinutes());
+    }
+
+    private static HttpTerraformStateImpl apiState(TerraformStateProperties props) {
+        props.setType(TerraformStateType.ApiTerraformStateImpl);
+        TerraformStatePathService pathService = new TerraformStatePathService();
+        ReflectionTestUtils.setField(pathService, "apiUrl", "https://terrakube-api.example.com");
+        return assertInstanceOf(HttpTerraformStateImpl.class, new TerraformStateAutoConfiguration().terraformState(
+                mock(TerrakubeClient.class), props, new AzureTerraformStateProperties(), new AwsTerraformStateProperties(),
+                new GcpTerraformStateProperties(), pathService, new TerraformOutputPathService(),
+                mock(TerraformStateMetadataService.class), mock(StorageRetryMetrics.class), mock(WorkspaceSecurity.class)));
+    }
+
+    @Test
+    void theOutageToleranceReachesTheApiRequestsAndTheCli(@org.junit.jupiter.api.io.TempDir java.nio.file.Path outbox) {
+        TerraformStateProperties props = new TerraformStateProperties();
+        props.setApiOutageToleranceSeconds(900);
+
+        HttpTerraformStateImpl withoutOutbox = apiState(props);
+        ApiTerraformStateImpl api = assertInstanceOf(ApiTerraformStateImpl.class, withoutOutbox.getDelegate());
+        assertEquals(Duration.ofSeconds(900), api.delivery().getOutageTolerance());
+        assertNull(api.delivery().getOutboxDirectory());
+        assertEquals(Duration.ofSeconds(900), withoutOutbox.getOutageTolerance());
+
+        // With a persistent outbox the CLI stops retrying after two minutes, so its state lands on disk.
+        props.setApiOutboxDirectory(outbox.resolve("outbox").toString());
+        HttpTerraformStateImpl withOutbox = apiState(props);
+        ApiTerraformStateImpl apiWithOutbox = assertInstanceOf(ApiTerraformStateImpl.class, withOutbox.getDelegate());
+        assertEquals(outbox.resolve("outbox"), apiWithOutbox.delivery().getOutboxDirectory());
+        assertTrue(java.nio.file.Files.isDirectory(outbox.resolve("outbox")));
+        assertEquals(Duration.ofMinutes(2), withOutbox.getOutageTolerance());
     }
 
     @Test

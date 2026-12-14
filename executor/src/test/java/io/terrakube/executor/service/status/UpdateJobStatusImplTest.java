@@ -6,11 +6,14 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import io.terrakube.client.TerrakubeClient;
@@ -35,6 +39,7 @@ import io.terrakube.client.model.response.ResponseWithInclude;
 import io.terrakube.executor.configuration.ExecutorFlagsProperties;
 import io.terrakube.executor.plugin.tfstate.TerraformOutputPathService;
 import io.terrakube.executor.plugin.tfstate.TerraformState;
+import io.terrakube.executor.plugin.tfstate.api.ApiDelivery;
 import io.terrakube.executor.service.mode.TerraformJob;
 
 @ExtendWith(MockitoExtension.class)
@@ -144,7 +149,7 @@ public class UpdateJobStatusImplTest {
 
         subject().setCompletedStatus(true, false, 0, terraformJob(), buffer, "", "", "0000000", false, null, null, null);
 
-        org.mockito.InOrder order = org.mockito.Mockito.inOrder(terraformState);
+        InOrder order = inOrder(terraformState);
         order.verify(terraformState).saveBufferedOutput(anyString(), anyString(), anyString(), any(), any());
         order.verify(terraformState).deleteOutputParts("ze-org", "4711", "ze-step");
     }
@@ -468,6 +473,36 @@ public class UpdateJobStatusImplTest {
         JobAttributes sent = updatedJobAttributes();
         Assertions.assertEquals(recordedPlanUrl, sent.getTerraformPlan());
         Assertions.assertEquals(recordedPlanUrl, job.getAttributes().getTerraformPlan());
+    }
+
+    @Test
+    public void withTheApiOutboxTheFinalUpdatesGoThroughItAfterTheOutput() throws Exception {
+        stubJobWithStatus("running");
+        doReturn("output-url").when(terraformState).saveBufferedOutput(anyString(), anyString(), anyString(), any(), any());
+        ApiDelivery apiDelivery = mock(ApiDelivery.class);
+        UpdateJobStatusImpl subject = subject();
+        subject.setApiDelivery(apiDelivery);
+
+        complete(subject, true, false, 0, terraformJob(), "output", "", "", "0000000");
+
+        InOrder order = inOrder(terraformState, apiDelivery);
+        order.verify(terraformState).saveBufferedOutput(anyString(), anyString(), anyString(), any(), any());
+        ArgumentCaptor<byte[]> stepJson = ArgumentCaptor.forClass(byte[].class);
+        order.verify(apiDelivery).sendJson(eq("step-update"), anyString(), eq("PATCH"),
+                eq("/api/v1/organization/ze-org/job/4711/step/ze-step"), stepJson.capture(), any());
+        ArgumentCaptor<byte[]> jobJson = ArgumentCaptor.forClass(byte[].class);
+        order.verify(apiDelivery).sendJson(eq("job-update"), anyString(), eq("PATCH"),
+                eq("/api/v1/organization/ze-org/job/4711"), jobJson.capture(), any());
+        verify(terrakubeClient, never()).updateStep(any(), anyString(), anyString(), anyString());
+        verify(terrakubeClient, never()).updateJob(any(), anyString(), anyString());
+
+        JsonNode step = new ObjectMapper().readTree(stepJson.getValue());
+        Assertions.assertEquals("completed", step.at("/data/attributes/status").asText());
+        Assertions.assertEquals("output-url", step.at("/data/attributes/output").asText());
+        JsonNode job = new ObjectMapper().readTree(jobJson.getValue());
+        Assertions.assertEquals("job", job.at("/data/type").asText());
+        Assertions.assertEquals("pending", job.at("/data/attributes/status").asText());
+        Assertions.assertTrue(job.at("/data/attributes/approvalTeam").isMissingNode(), "nulls are left out");
     }
 
     private static void complete(UpdateJobStatusImpl subject, boolean successful, boolean isPlan, int exitCode, TerraformJob job,

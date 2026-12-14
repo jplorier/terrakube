@@ -3,6 +3,8 @@ package io.terrakube.executor.plugin.tfstate.http;
 import io.terrakube.executor.plugin.tfstate.ArtifactVerificationException;
 import io.terrakube.executor.plugin.tfstate.TerraformState;
 import io.terrakube.executor.plugin.tfstate.TerraformStatePathService;
+import io.terrakube.executor.plugin.tfstate.api.ApiDelivery;
+import io.terrakube.executor.plugin.tfstate.api.ApiTerraformStateImpl;
 import io.terrakube.executor.service.logs.StepOutputBuffer;
 import io.terrakube.executor.service.logs.StepOutputPartWriter;
 import io.terrakube.executor.service.mode.TerraformJob;
@@ -19,6 +21,8 @@ import org.apache.commons.text.TextStringBuilder;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -45,6 +49,13 @@ public class HttpTerraformStateImpl implements TerraformState {
 
     @Builder.Default
     private TerraformState delegate = null;
+
+    /**
+     * How long the Terraform CLI keeps retrying the HTTP backend (TF_HTTP_RETRY_*) when the API does not answer.
+     * Zero keeps the CLI's own default of two retries.
+     */
+    @Builder.Default
+    private Duration outageTolerance = Duration.ZERO;
 
     @Override
     public String getBackendStateFile(String organizationId, String workspaceId, File workingDirectory, String terraformVersion) {
@@ -116,7 +127,56 @@ public class HttpTerraformStateImpl implements TerraformState {
             env.put(TF_HTTP_USERNAME, HTTP_BACKEND_USERNAME);
             env.put(TF_HTTP_PASSWORD, accessToken);
         }
+        if (outageTolerance != null && !outageTolerance.isZero()) {
+            env.putAll(retryEnvironment(outageTolerance));
+        }
         return env;
+    }
+
+    /**
+     * Retries of the CLI's HTTP backend that cover {@code tolerance}: its waits start at 1 second and double up to
+     * 30 seconds.
+     */
+    static Map<String, String> retryEnvironment(Duration tolerance) {
+        long covered = 0;
+        long wait = 1;
+        int retries = 0;
+        while (covered < tolerance.toSeconds()) {
+            covered += wait;
+            wait = Math.min(wait * 2, 30);
+            retries++;
+        }
+        return Map.of("TF_HTTP_RETRY_MAX", String.valueOf(Math.max(2, retries)),
+                "TF_HTTP_RETRY_WAIT_MIN", "1",
+                "TF_HTTP_RETRY_WAIT_MAX", "30");
+    }
+
+    @Override
+    public boolean saveErroredState(TerraformJob terraformJob, File workingDirectory) {
+        File errored = new File(workingDirectory, "errored.tfstate");
+        if (!errored.isFile()) {
+            return false;
+        }
+        String jobId = terraformJob.getJobId();
+        if (!(delegate instanceof ApiTerraformStateImpl api)) {
+            log.error("Terraform could not save the state of job {} to the HTTP backend. It is in {} until the working "
+                    + "directory is removed; push it with terraform state push to keep track of the resources", jobId, errored);
+            return false;
+        }
+        String organizationId = terraformJob.getOrganizationId();
+        String workspaceId = terraformJob.getWorkspaceId();
+        String path = String.format("/tfstate/v1/organization/%s/workspace/%s/backend/terraform.tfstate", organizationId, workspaceId);
+        log.warn("Terraform could not save the state of job {} to the HTTP backend, sending its errored.tfstate", jobId);
+        // Through the outbox: kept on disk until the API has it, also across a restart when the outbox is persistent.
+        api.delivery().pushState("the state Terraform could not save for job " + jobId, path,
+                () -> Files.newInputStream(errored.toPath()),
+                new ApiDelivery.Scope(organizationId, workspaceId, jobId, terraformJob.getStepId()));
+        try {
+            Files.delete(errored.toPath());
+        } catch (IOException e) {
+            log.warn("Could not remove {} after saving it: {}", errored, e.getMessage());
+        }
+        return true;
     }
 
     @Override

@@ -60,6 +60,8 @@ public class JobReconciliationSweep implements org.quartz.Job {
     // Duplicated as a literal in executor's JobExecutionWatchdog - separate Spring Boot apps, no
     // shared module for this constant. ExecutorHeartbeatController writes it for an executor without Redis.
     static final String HEARTBEAT_PREFIX = "executor-job-heartbeat:";
+    // When a running job's heartbeat was first found missing, kept while heartbeatLossTolerance runs.
+    static final String HEARTBEAT_LOST_PREFIX = "executor-job-heartbeat-lost:";
 
     // Redis here has no persistent volume, so a restart comes back completely empty - every
     // heartbeat gone at once. Give executors a full refresh cycle (15s) plus margin to
@@ -86,6 +88,12 @@ public class JobReconciliationSweep implements org.quartz.Job {
     Duration heartbeatGracePeriod;
     StorageTypeService storageTypeService;
     SpoolRecoveryService spoolRecoveryService;
+
+    // How long a running job's heartbeat may be missing before the job is failed. A remote agent that loses its
+    // network for a while looks exactly like one that crashed, so installations with agents choose how long to
+    // wait; 0 fails the job at the first sweep that finds the heartbeat gone.
+    @Value("${io.terrakube.scheduler.reconciliation.heartbeat-loss-tolerance-seconds:${ReconciliationHeartbeatLossToleranceSeconds:0}}")
+    long heartbeatLossToleranceSeconds;
 
     @Autowired
     public JobReconciliationSweep(
@@ -275,6 +283,43 @@ public class JobReconciliationSweep implements org.quartz.Job {
         }
     }
 
+    // True once the heartbeat has been missing for heartbeatLossToleranceSeconds. The first sweep that finds it
+    // missing records when; a Redis error counts as "not yet", like the heartbeat check itself.
+    private boolean heartbeatLostLongEnough(Job job) {
+        String key = HEARTBEAT_LOST_PREFIX + job.getId();
+        Duration tolerance = Duration.ofSeconds(heartbeatLossToleranceSeconds);
+        try {
+            long now = System.currentTimeMillis();
+            if (Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(key, now, tolerance.multipliedBy(2).plusMinutes(5)))) {
+                log.warn("Job {} has no executor heartbeat, waiting up to {} for its executor to come back before failing it",
+                        job.getId(), tolerance);
+                return false;
+            }
+            Object since = redisTemplate.opsForValue().get(key);
+            if (!(since instanceof Number lostSince)) {
+                return false;
+            }
+            Duration missing = Duration.ofMillis(now - lostSince.longValue());
+            if (missing.compareTo(tolerance) < 0) {
+                log.info("Job {} has had no executor heartbeat for {}, waiting up to {}", job.getId(), missing, tolerance);
+                return false;
+            }
+            redisTemplate.delete(key);
+            return true;
+        } catch (DataAccessException e) {
+            log.warn("Could not track the missing heartbeat of Job {}, leaving it as-is this sweep: {}", job.getId(), e.getMessage());
+            return false;
+        }
+    }
+
+    private void forgetHeartbeatLoss(Job job) {
+        try {
+            redisTemplate.delete(HEARTBEAT_LOST_PREFIX + job.getId());
+        } catch (DataAccessException e) {
+            log.debug("Could not clear the missing-heartbeat mark of Job {}: {}", job.getId(), e.getMessage());
+        }
+    }
+
     // Fails a job whose executor heartbeat has expired. Skips jobs younger than
     // heartbeatGracePeriod so a freshly-dispatched job gets a full refresh cycle first. Unlike
     // most Redis errors elsewhere in this codebase, an unreachable Redis here does nothing rather
@@ -300,6 +345,12 @@ public class JobReconciliationSweep implements org.quartz.Job {
             return;
         }
         if (alive) {
+            if (heartbeatLossToleranceSeconds > 0) {
+                forgetHeartbeatLoss(job);
+            }
+            return;
+        }
+        if (heartbeatLossToleranceSeconds > 0 && !heartbeatLostLongEnough(job)) {
             return;
         }
 

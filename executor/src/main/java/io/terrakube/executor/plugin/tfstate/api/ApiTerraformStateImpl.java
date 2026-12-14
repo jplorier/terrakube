@@ -57,9 +57,9 @@ import java.util.regex.Pattern;
  *
  * <p>Every request carries the executor's own token for the job ({@link WorkspaceSecurity#generateServiceToken}),
  * every upload its SHA-256 in {@value #SHA256_HEADER} (the API refuses a body that does not match it before
- * storing anything), and every download is checked against the SHA-256 the API sends back. IO errors, 5xx
- * and 409 are retried ({@link StorageRetryMetrics}: 3 attempts with backoff), then reported as a
- * {@link TerraformStateUnavailableException}. Binary caches are not kept: those methods keep the interface's
+ * storing anything), and every download is checked against the SHA-256 the API sends back. Requests, retries
+ * and the outbox that keeps writes until the API confirms them are {@link ApiDelivery}'s; what cannot be sent is
+ * reported as a {@link TerraformStateUnavailableException}. Binary caches are not kept: those methods keep the interface's
  * defaults, so binaries are downloaded as usual.
  */
 @Slf4j
@@ -68,13 +68,11 @@ import java.util.regex.Pattern;
 @Setter
 public class ApiTerraformStateImpl implements TerraformState {
 
-    public static final String SHA256_HEADER = "X-Content-Sha256";
+    public static final String SHA256_HEADER = ApiDelivery.SHA256_HEADER;
 
-    private static final String BACKEND = "api";
     private static final String TERRAFORM_PLAN_FILE = "terraformLibrary.tfPlan";
     private static final String TERRAFORM_PLAN_JSON_FILE = "plan.json";
     private static final String CONTEXT_SPOOL_LOCATION = "context-spool/%s/%s/%s-%s.json.gz";
-    private static final int MAX_ERROR_DETAIL = 300;
 
     private static final String SAFE_STEP = "[A-Za-z0-9._-]+";
     // A plan recorded by this backend: <api>/tfstate/v1/organization/<org>/workspace/<ws>/job/<job>/step/<step>/plan
@@ -122,6 +120,17 @@ public class ApiTerraformStateImpl implements TerraformState {
 
     @Builder.Default
     private HttpClient httpClient = null;
+
+    /** How long to keep trying a request the API does not answer; see {@link ApiDelivery#getOutageTolerance()}. */
+    @Builder.Default
+    private Duration outageTolerance = Duration.ZERO;
+
+    /** Where writes wait until the API confirms them; see {@link ApiDelivery#getOutboxDirectory()}. */
+    @Builder.Default
+    private Path outboxDirectory = null;
+
+    @Builder.Default
+    private ApiDelivery delivery = null;
 
     @Override
     public String getBackendStateFile(String organizationId, String workspaceId, File workingDirectory, String terraformVersion) {
@@ -300,37 +309,19 @@ public class ApiTerraformStateImpl implements TerraformState {
 
     @Override
     public String saveBufferedOutput(String organizationId, String jobId, String stepId, StepOutputBuffer output, String outputError) {
-        String url = outputUrl(organizationId, jobId, stepId);
-        // Snapshot the buffer first: every attempt must send the exact bytes that were hashed.
-        Path snapshot = null;
-        try {
-            snapshot = Files.createTempFile("terrakube-output-", ".log");
-            try (InputStream in = output.openStream(outputError)) {
-                Files.copy(in, snapshot, StandardCopyOption.REPLACE_EXISTING);
-            }
-            Path source = snapshot;
-            put("output-write", "the output of job " + jobId + " step " + stepId, url,
-                    body(() -> Files.newInputStream(source)), organizationId, jobId, stepId);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Could not snapshot the output of job " + jobId + " step " + stepId, e);
-        } finally {
-            if (snapshot != null) {
-                try {
-                    Files.deleteIfExists(snapshot);
-                } catch (IOException e) {
-                    log.warn("Could not delete {}: {}", snapshot, e.getMessage());
-                }
-            }
-        }
+        // The outbox copies the buffer once: every attempt sends exactly the bytes that were hashed.
+        put("output-write", "the output of job " + jobId + " step " + stepId, outputUrl(organizationId, jobId, stepId),
+                () -> output.openStream(outputError), organizationId, jobId, stepId);
         log.info("Output of job {} step {} saved through the API", jobId, stepId);
         return terraformOutputPathService.getOutputPath(organizationId, jobId, stepId);
     }
 
     @Override
     public boolean saveOutputPart(String organizationId, String jobId, String stepId, int partNumber, StepOutputPartWriter.PartSource data) {
-        put("output-part-write", "output part " + partNumber + " of job " + jobId + " step " + stepId,
-                outputUrl(organizationId, jobId, stepId) + "/parts/" + partNumber,
-                body(data::open), organizationId, jobId, stepId);
+        // Not kept in the outbox: parts only matter while the step runs, and the final output replaces them.
+        delivery().putTransient("output-part-write", "output part " + partNumber + " of job " + jobId + " step " + stepId,
+                relative(outputUrl(organizationId, jobId, stepId) + "/parts/" + partNumber),
+                data::open, new ApiDelivery.Scope(organizationId, null, jobId, stepId));
         return true;
     }
 
@@ -363,225 +354,48 @@ public class ApiTerraformStateImpl implements TerraformState {
 
     // ---- HTTP --------------------------------------------------------------------------------------------
 
-    /** A request body that can be read again for each attempt. */
-    @FunctionalInterface
-    private interface BodySource {
-        InputStream open() throws IOException;
-    }
-
-    /** A body with its length and SHA-256, worked out by reading it once before the upload. */
-    private record Body(BodySource source, long length, String sha256) {
-    }
-
-    private static Body fileBody(File file) {
+    private static ApiDelivery.BodySource fileBody(File file) {
         Path path = file.toPath();
-        return body(() -> Files.newInputStream(path));
+        return () -> Files.newInputStream(path);
     }
 
-    private static Body bytesBody(byte[] data) {
-        return body(() -> new ByteArrayInputStream(data));
+    private static ApiDelivery.BodySource bytesBody(byte[] data) {
+        return () -> new ByteArrayInputStream(data);
     }
 
-    private static Body body(BodySource source) {
-        MessageDigest digest = sha256();
-        long length = 0;
-        try (InputStream in = source.open()) {
-            byte[] buffer = new byte[64 * 1024];
-            int read;
-            while ((read = in.read(buffer)) != -1) {
-                digest.update(buffer, 0, read);
-                length += read;
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException("Could not read the data to upload: " + e.getMessage(), e);
-        }
-        return new Body(source, length, HexFormat.of().formatHex(digest.digest()));
-    }
-
-    /** The outcome of an attempt the API answered with a status that is not retried. */
-    private record Answer(int status, String detail) {
-        boolean ok() {
-            return status >= 200 && status < 300;
-        }
-    }
-
-    /** An attempt that failed in a way worth retrying: a 5xx, a 409, or a download that did not match its SHA-256. */
-    private static final class RetryableApiException extends IOException {
-        RetryableApiException(String message) {
-            super(message);
-        }
-    }
-
-    private static boolean retryable(int status) {
-        return status >= 500 || status == 409;
-    }
-
-    private void put(String operation, String what, String url, Body body, String organizationId, String jobId, String stepId) {
-        Answer answer = call(operation, "store " + what, "PUT", url, () -> {
-            HttpRequest request = request(url, organizationId, jobId, stepId)
-                    .header(SHA256_HEADER, body.sha256())
-                    .header("Content-Type", "application/octet-stream")
-                    .PUT(publisher(body))
-                    .build();
-            HttpResponse<String> response = send(request, HttpResponse.BodyHandlers.ofString());
-            return answer(response.statusCode(), response.body());
-        });
-        if (!answer.ok()) {
-            throw unstored("store " + what, "PUT", url, "the API answered " + answer.status() + detail(answer.detail()), null);
-        }
-    }
-
-    /** Streams the body with an exact Content-Length, re-opening it for each attempt. */
-    private static HttpRequest.BodyPublisher publisher(Body body) {
-        if (body.length() == 0) {
-            return HttpRequest.BodyPublishers.ofByteArray(new byte[0]);
-        }
-        return HttpRequest.BodyPublishers.fromPublisher(HttpRequest.BodyPublishers.ofInputStream(() -> {
-            try {
-                // Bounded, so a buffer that grew since it was hashed still sends exactly what was hashed.
-                return BoundedInputStream.builder().setInputStream(body.source().open())
-                        .setMaxCount(body.length()).get();
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }), body.length());
+    private void put(String operation, String what, String url, ApiDelivery.BodySource body, String organizationId, String jobId, String stepId) {
+        delivery().put(operation, what, relative(url), body, new ApiDelivery.Scope(organizationId, null, jobId, stepId));
     }
 
     private void delete(String operation, String what, String url, String organizationId, String jobId, String stepId) {
-        Answer answer = call(operation, "delete " + what, "DELETE", url, () -> {
-            HttpResponse<String> response = send(request(url, organizationId, jobId, stepId).DELETE().build(),
-                    HttpResponse.BodyHandlers.ofString());
-            return answer(response.statusCode(), response.body());
-        });
-        if (!answer.ok() && answer.status() != 404) {
-            throw new TerraformStateUnavailableException("Could not delete " + what + " through the Terrakube API (DELETE "
-                    + url + "): the API answered " + answer.status() + detail(answer.detail()), null);
-        }
+        delivery().delete(operation, what, relative(url), new ApiDelivery.Scope(organizationId, null, jobId, stepId));
     }
 
-    /**
-     * Downloads {@code url} into {@code target} once its SHA-256 matches the one the API sent.
-     *
-     * @return false when the API has nothing there (404)
-     */
+    /** @return false when the API has nothing there (404) */
     private boolean get(String operation, String what, String url, File target, String organizationId, String jobId, String stepId) {
-        Answer answer = call(operation, "read " + what, "GET", url, () -> {
-            HttpResponse<InputStream> response = send(request(url, organizationId, jobId, stepId).GET().build(),
-                    HttpResponse.BodyHandlers.ofInputStream());
-            try (InputStream in = response.body()) {
-                if (response.statusCode() != 200) {
-                    return answer(response.statusCode(), new String(in.readNBytes(MAX_ERROR_DETAIL), StandardCharsets.UTF_8));
-                }
-                String expected = response.headers().firstValue(SHA256_HEADER).orElse("");
-                if (!expected.matches("[0-9a-fA-F]{64}")) {
-                    throw new RetryableApiException("the response has no valid " + SHA256_HEADER + " header");
-                }
-                writeVerified(in, target, expected);
-                return new Answer(200, "");
-            }
-        });
-        if (answer.status() == 404) {
-            return false;
-        }
-        if (!answer.ok()) {
-            throw new TerraformStateUnavailableException("Could not read " + what + " from the Terrakube API (GET " + url
-                    + "): the API answered " + answer.status() + detail(answer.detail()) + ". Nothing was written to "
-                    + target.getAbsolutePath(), null);
-        }
-        return true;
+        return delivery().get(operation, what, relative(url), target.toPath(), new ApiDelivery.Scope(organizationId, null, jobId, stepId));
     }
 
-    /** Streams {@code in} to a file next to {@code target} and moves it into place only when it hashes to {@code expected}. */
-    private static void writeVerified(InputStream in, File target, String expected) throws IOException {
-        Path targetPath = target.toPath().toAbsolutePath();
-        Files.createDirectories(targetPath.getParent());
-        Path temp = Files.createTempFile(targetPath.getParent(), target.getName(), ".download");
-        try {
-            DigestInputStream digesting = new DigestInputStream(in, sha256());
-            try (OutputStream out = Files.newOutputStream(temp)) {
-                digesting.transferTo(out);
-            }
-            String actual = HexFormat.of().formatHex(digesting.getMessageDigest().digest());
-            if (!actual.equalsIgnoreCase(expected)) {
-                throw new RetryableApiException("the downloaded data hashed to " + actual + " but the API sent "
-                        + SHA256_HEADER + " " + expected);
-            }
-            try {
-                Files.move(temp, targetPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temp, targetPath, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(temp);
-        }
-    }
-
-    @FunctionalInterface
-    private interface Attempt {
-        Answer run() throws Exception;
-    }
-
-    /** Runs {@code attempt} with the shared retry and metrics; answers that are not retried come back as they are. */
-    private Answer call(String operation, String action, String method, String url, Attempt attempt) {
-        try {
-            return storageRetryMetrics.withRetry(BACKEND, operation, attempt::run);
-        } catch (TerraformStateUnavailableException e) {
-            Throwable cause = e.getCause() != null ? e.getCause() : e;
-            throw unstored(action, method, url, e.getMessage() + ": " + cause.getMessage(), e);
-        }
-    }
-
-    private static TerraformStateUnavailableException unstored(String action, String method, String url, String reason, Throwable cause) {
-        String outcome = "PUT".equals(method)
-                ? ". The API did not confirm the upload, so nothing is treated as stored."
-                : ".";
-        return new TerraformStateUnavailableException("Could not " + action + " through the Terrakube API ("
-                + method + " " + url + "): " + reason + outcome, cause);
-    }
-
-    private static Answer answer(int status, String body) throws RetryableApiException {
-        if (retryable(status)) {
-            throw new RetryableApiException("the API answered " + status + detail(body));
-        }
-        return new Answer(status, body);
-    }
-
-    private static String detail(String body) {
-        if (body == null || body.isBlank()) {
-            return "";
-        }
-        String trimmed = body.strip();
-        return " " + (trimmed.length() > MAX_ERROR_DETAIL ? trimmed.substring(0, MAX_ERROR_DETAIL) + "..." : trimmed);
-    }
-
-    private <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> handler) throws IOException {
-        try {
-            return http().send(request, handler);
-        } catch (InterruptedException e) {
-            // Keeps the flag, so the retry backoff stops at once instead of trying again.
-            Thread.currentThread().interrupt();
-            throw new IOException("interrupted while waiting for the API", e);
-        }
-    }
-
-    private HttpRequest.Builder request(String url, String organizationId, String jobId, String stepId) {
-        return HttpRequest.newBuilder(URI.create(url))
-                .timeout(requestTimeout)
-                .header("Authorization", "Bearer "
-                        + workspaceSecurity.generateServiceToken(tokenTtlMinutes, organizationId, jobId, stepId));
-    }
-
-    private synchronized HttpClient http() {
-        if (httpClient == null) {
-            // HTTP/1.1: no h2c upgrade on a plain http API URL, which some proxies reject on a request with a body.
-            // Redirects are never followed, so the token only ever goes to the API URL.
-            httpClient = HttpClient.newBuilder()
-                    .version(HttpClient.Version.HTTP_1_1)
+    /** The requests, retries and outbox; built from this class's settings when none was given. */
+    public synchronized ApiDelivery delivery() {
+        if (delivery == null) {
+            delivery = ApiDelivery.builder()
+                    .apiUrl(apiUrl)
+                    .workspaceSecurity(workspaceSecurity)
+                    .storageRetryMetrics(storageRetryMetrics)
+                    .tokenTtlMinutes(tokenTtlMinutes)
                     .connectTimeout(connectTimeout)
-                    .followRedirects(HttpClient.Redirect.NEVER)
+                    .requestTimeout(requestTimeout)
+                    .httpClient(httpClient)
+                    .outageTolerance(outageTolerance)
+                    .outboxDirectory(outboxDirectory)
                     .build();
         }
-        return httpClient;
+        return delivery;
+    }
+
+    private String relative(String url) {
+        return url.substring(base().length());
     }
 
     // ---- URLs --------------------------------------------------------------------------------------------
@@ -622,13 +436,5 @@ public class ApiTerraformStateImpl implements TerraformState {
 
     private static boolean isSafeStep(String stepId) {
         return !".".equals(stepId) && !"..".equals(stepId);
-    }
-
-    private static MessageDigest sha256() {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is not available", e);
-        }
     }
 }
