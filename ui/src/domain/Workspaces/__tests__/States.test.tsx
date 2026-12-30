@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { toPng } from "html-to-image";
 import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
+import { DownloadState } from "../DownloadState";
 import { States } from "../States";
 import { FlatJobHistory, Workspace } from "../../types";
 
@@ -23,6 +25,7 @@ jest.mock("reactflow", () => ({
   applyNodeChanges: jest.fn(),
 }));
 jest.mock("reactflow/dist/style.css", () => ({}));
+jest.mock("html-to-image", () => ({ toJpeg: jest.fn(), toPng: jest.fn(), toSvg: jest.fn() }));
 jest.mock("../ResourceDrawer", () => ({ ResourceDrawer: () => null }));
 jest.mock("../NodeResource", () => ({ __esModule: true, default: () => null }));
 jest.mock("@/components/display/JsonViewer", () => ({
@@ -103,5 +106,25 @@ describe("States", () => {
     expect(clientGet).toHaveBeenCalledTimes(1);
     expect(clientGet).toHaveBeenCalledWith(`${storage}/2.json?sv=2024&sig=abc.json`);
     expect(apiGet).not.toHaveBeenCalled();
+  });
+});
+
+describe("DownloadState", () => {
+  it("downloads the diagram of its own page when another workspace tab has one", async () => {
+    jest.mocked(toPng).mockResolvedValue("data:image/png;base64,");
+    jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const hidden = document.createElement("div");
+    hidden.innerHTML = '<div class="react-flow__renderer"></div>';
+    document.body.prepend(hidden);
+    const own = document.createElement("div");
+    own.innerHTML = '<div class="react-flow__renderer"></div>';
+    render(<DownloadState stateUrl="state" manageState diagramRef={{ current: own }} />);
+
+    fireEvent.mouseEnter(screen.getAllByRole("button")[1]);
+    fireEvent.click(await screen.findByText(/PNG/));
+
+    await waitFor(() => expect(toPng).toHaveBeenCalledTimes(1));
+    expect(jest.mocked(toPng).mock.calls[0][0]).toBe(own.firstElementChild);
+    hidden.remove();
   });
 });
